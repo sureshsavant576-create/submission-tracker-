@@ -47,6 +47,17 @@ nav button.active{color:var(--accent)}
 .item:last-child{border-bottom:none}
 .check{width:26px;height:26px;border-radius:8px;border:2px solid var(--border);background:var(--card2);color:#fff;font-size:15px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
 .check.on{background:var(--green);border-color:var(--green)}
+.stages{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.stage{background:var(--card2);border:1.5px solid var(--border);color:var(--muted);border-radius:12px;padding:10px 8px;font-size:13px;font-weight:700;line-height:1.35;text-align:center}
+.stage .box{display:inline-flex;width:19px;height:19px;border-radius:6px;border:2px solid var(--border);align-items:center;justify-content:center;color:#fff;font-size:12px;vertical-align:-4px;margin-right:5px;background:var(--card)}
+.stage .when{display:block;font-size:11px;font-weight:600;margin-top:3px}
+.stage.on{color:var(--green);border-color:rgba(52,211,153,.6);background:rgba(52,211,153,.12)}
+.stage.on .box{background:var(--green);border-color:var(--green)}
+.stage.submitted.on{color:#fff;border-color:var(--green);background:rgba(52,211,153,.32)}
+.chip.submitted{background:rgba(52,211,153,.16);color:var(--green)}
+.chip.need-submit{background:rgba(251,191,36,.16);color:var(--amber)}
+.needcard{background:rgba(251,191,36,.10);border:1px solid rgba(251,191,36,.5);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+.needcard h3{color:#fde68a}
 .modalwrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:20;display:flex;align-items:flex-end}
 .modal{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto}
 .modal .actions{display:flex;gap:10px;margin-top:20px}
@@ -405,10 +416,31 @@ function sanitizeState(raw){
       if(!ri||typeof ri!=="object"||Array.isArray(ri))throw new Error("invalid state");
       var kind=KNOWN_KINDS[ri.kind]?ri.kind:"custom";
       var allowed=kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
+      var status=allowed.indexOf(ri.status)>=0?ri.status:"pending";
+      /* Two-stage submission state (v1.2). Legacy items (v1.0/v1.1, no stage
+         fields) migrate as: status "done" -> completed by me, NOT submitted
+         to ma'am (submission is never assumed). Bogus types are sanitised:
+         only literal true counts, dates must be real calendar dates, and
+         submitted always implies completed. */
+      var completed=false,submitted=false,completedAt="",submittedAt="";
+      if(kind!=="module"){
+        if("completed" in ri||"submitted" in ri){
+          completed=ri.completed===true;
+          submitted=ri.submitted===true;
+          if(submitted)completed=true;
+          completedAt=completed?cleanDate(ri.completedAt):"";
+          submittedAt=submitted?cleanDate(ri.submittedAt):"";
+        }else if(status==="done"){
+          completed=true;
+        }
+        status=submitted?"done":(completed?"in-progress":(status==="done"?"pending":status));
+      }
       return {
         id:cleanId(ri.id,seen),kind:kind,
         name:cleanStr(ri.name,200).trim()||"Item",
-        status:allowed.indexOf(ri.status)>=0?ri.status:"pending",
+        status:status,
+        completed:completed,completedAt:completedAt,
+        submitted:submitted,submittedAt:submittedAt,
         due:cleanDate(ri.due),marks:cleanStr(ri.marks,50),notes:cleanStr(ri.notes,5000)
       };
     });
@@ -442,6 +474,77 @@ function sanitizeState(raw){
   }
   return {subjects:subjects,tasks:tasks,customTypes:customTypes};
 }
+
+/* Two-stage submission logic (v1.2), pure functions so they are unit-tested.
+   Stage 1 "Completed by me", stage 2 "Submitted to ma'am". Module tests
+   keep attended/missed/pending and have no stages. An item is fully done
+   only when submitted (or attended, for module tests). */
+function isSubmissionItem(it){return !!it&&it.kind!=="module";}
+function itemFullyDone(it){
+  if(!it)return false;
+  return it.kind==="module"?it.status==="attended":it.submitted===true;
+}
+function itemNeedsSubmit(it){
+  return isSubmissionItem(it)&&it.completed===true&&it.submitted!==true;
+}
+function itemOverdue(it,today){
+  return !!it&&!!it.due&&it.due<today&&!itemFullyDone(it);
+}
+function setItemStage(it,stage,on,dateStr){
+  if(!isSubmissionItem(it))return it;
+  var today=cleanDate(dateStr);
+  if(stage==="completed"){
+    if(on){
+      if(it.completed!==true)it.completedAt=today;
+      it.completed=true;
+      if(it.submitted!==true)it.status="in-progress";
+    }else{
+      it.completed=false;it.completedAt="";
+      it.submitted=false;it.submittedAt="";
+      it.status="pending";
+    }
+  }else if(stage==="submitted"){
+    if(on){
+      if(it.completed!==true){it.completed=true;it.completedAt=today;}
+      if(it.submitted!==true)it.submittedAt=today;
+      it.submitted=true;
+      it.status="done";
+    }else{
+      it.submitted=false;it.submittedAt="";
+      if(it.completed===true)it.status="in-progress";
+    }
+  }
+  return it;
+}
+function submissionStats(subjects,today){
+  var stats={submissionItems:0,completed:0,submitted:0,needSubmit:[],
+    moduleAttended:0,moduleTotal:0,fullyDone:0,totalItems:0,overdue:[]};
+  (subjects||[]).forEach(function(sub){
+    (sub.items||[]).forEach(function(it){
+      stats.totalItems++;
+      if(itemFullyDone(it))stats.fullyDone++;
+      if(it.kind==="module"){
+        stats.moduleTotal++;
+        if(it.status==="attended")stats.moduleAttended++;
+      }else{
+        stats.submissionItems++;
+        if(it.completed===true)stats.completed++;
+        if(it.submitted===true)stats.submitted++;
+        if(itemNeedsSubmit(it))stats.needSubmit.push(
+          {subjectId:sub.id,subjectName:sub.name,itemId:it.id,itemName:it.name,due:it.due||""});
+      }
+      if(itemOverdue(it,today))stats.overdue.push(
+        {subjectId:sub.id,subjectName:sub.name,itemId:it.id,itemName:it.name,
+         due:it.due,needsSubmit:itemNeedsSubmit(it)});
+    });
+  });
+  stats.needSubmit.sort(function(a,b){
+    var da=a.due||"9999-99-99",db=b.due||"9999-99-99";
+    return da<db?-1:da>db?1:0;
+  });
+  stats.overdue.sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:0;});
+  return stats;
+}
 /* === SECURITY CORE END === */
 
 /* ---------- Data / templates ---------- */
@@ -460,8 +563,8 @@ var TYPE_TEMPLATES={Theory:["aba","coursera","module"],Lab:["project","record","
 function makeItems(templateKeys){
   var items=[];
   templateKeys.forEach(function(t){
-    if(t==="module"){for(var n=1;n<=5;n++)items.push({id:uid(),kind:"module",name:"Module Test "+n,status:"pending",due:"",marks:"",notes:""});}
-    else if(TEMPLATES[t])items.push({id:uid(),kind:TEMPLATES[t].kind,name:TEMPLATES[t].label,status:"pending",due:"",marks:"",notes:""});
+    if(t==="module"){for(var n=1;n<=5;n++)items.push({id:uid(),kind:"module",name:"Module Test "+n,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",due:"",marks:"",notes:""});}
+    else if(TEMPLATES[t])items.push({id:uid(),kind:TEMPLATES[t].kind,name:TEMPLATES[t].label,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",due:"",marks:"",notes:""});
   });
   return items;
 }
@@ -691,11 +794,34 @@ function fmtDate(ds){
   var p=ds.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);
   return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
 }
-function isDoneItem(it){return it.status==="done"||it.status==="attended";}
+function isDoneItem(it){return itemFullyDone(it);}
 function subjectProgress(sub){
   if(!sub.items.length)return null;
-  var done=sub.items.filter(isDoneItem).length;
-  return {done:done,total:sub.items.length,pct:Math.round(done/sub.items.length*100)};
+  var done=sub.items.filter(itemFullyDone).length;
+  var completed=sub.items.filter(function(i){return isSubmissionItem(i)&&i.completed===true;}).length;
+  var submitted=sub.items.filter(function(i){return isSubmissionItem(i)&&i.submitted===true;}).length;
+  var needSubmit=sub.items.filter(itemNeedsSubmit).length;
+  return {done:done,total:sub.items.length,pct:Math.round(done/sub.items.length*100),
+    completed:completed,submitted:submitted,needSubmit:needSubmit};
+}
+function stageChip(it){
+  if(it.kind==="module")
+    return '<span class="chip '+esc(it.status)+'">'+esc(statusLabel(it.status))+"</span>";
+  if(it.submitted===true)return '<span class="chip submitted">Submitted to ma\'am ✓</span>';
+  if(it.completed===true)return '<span class="chip need-submit">Completed — need to submit</span>';
+  return '<span class="chip '+esc(it.status)+'">'+esc(statusLabel(it.status))+"</span>";
+}
+function stageButtons(it){
+  function btn(stage,label,on,when,extra){
+    return '<button class="stage '+extra+(on?" on":"")+'" onclick="toggleStage(\''+esc(it.id)+'\',\''+stage+'\')">'
+      +'<span class="box">'+(on?"✓":"")+"</span>"+label
+      +(on&&when?'<span class="when">'+esc(fmtDate(when))+"</span>":"")
+      +"</button>";
+  }
+  return '<div class="stages">'
+    +btn("completed","Completed by me",it.completed===true,it.completedAt,"")
+    +btn("submitted","Submitted to ma'am",it.submitted===true,it.submittedAt,"submitted")
+    +"</div>";
 }
 function moduleInfo(sub){
   var mods=sub.items.filter(function(i){return i.kind==="module";});
@@ -741,52 +867,71 @@ function setTitle(t,sub){document.getElementById("pageTitle").textContent=t;docu
 /* ---------- Dashboard ---------- */
 function renderDashboard(v){
   setTitle("Dashboard","Your submissions at a glance");
-  var allItems=[],warnings=[],overdue=[],upcoming=[];
+  var warnings=[],overdue=[],upcoming=[];
   var t=todayStr(),in7=new Date();in7.setDate(in7.getDate()+7);
   var in7s=in7.getFullYear()+"-"+String(in7.getMonth()+1).padStart(2,"0")+"-"+String(in7.getDate()).padStart(2,"0");
+  var stats=submissionStats(S.subjects,t);
   S.subjects.forEach(function(sub){
     var mi=moduleInfo(sub);
     if(mi&&mi.attended<2)warnings.push({sub:sub,mi:mi});
     sub.items.forEach(function(it){
-      allItems.push(it);
-      if(it.due&&!isDoneItem(it)){
-        if(it.due<t)overdue.push({label:sub.name+" — "+it.name,due:it.due});
-        else if(it.due<=in7s)upcoming.push({label:sub.name+" — "+it.name,due:it.due});
+      if(it.due&&!itemFullyDone(it)){
+        var label=sub.name+" — "+it.name+(itemNeedsSubmit(it)?" (completed — need to submit to ma'am)":"");
+        if(it.due<t)overdue.push({label:label,due:it.due,subjectId:sub.id});
+        else if(it.due<=in7s)upcoming.push({label:label,due:it.due,subjectId:sub.id});
       }
     });
   });
   S.tasks.forEach(function(tk){
     if(tk.due&&!tk.done){
-      if(tk.due<t)overdue.push({label:"Task: "+tk.title,due:tk.due});
-      else if(tk.due<=in7s)upcoming.push({label:"Task: "+tk.title,due:tk.due});
+      if(tk.due<t)overdue.push({label:"Task: "+tk.title,due:tk.due,subjectId:""});
+      else if(tk.due<=in7s)upcoming.push({label:"Task: "+tk.title,due:tk.due,subjectId:""});
     }
   });
   overdue.sort(function(a,b){return a.due<b.due?-1:1;});
   upcoming.sort(function(a,b){return a.due<b.due?-1:1;});
-  var done=allItems.filter(isDoneItem).length;
-  var pct=allItems.length?Math.round(done/allItems.length*100):0;
+  var pct=stats.totalItems?Math.round(stats.fullyDone/stats.totalItems*100):0;
   var openTasks=S.tasks.filter(function(tk){return !tk.done;}).length;
   var C=2*Math.PI*44;
   var html='<div class="card ringwrap"><div class="ring"><svg width="104" height="104">'
     +'<circle cx="52" cy="52" r="44" fill="none" stroke="#232842" stroke-width="10"/>'
     +'<circle cx="52" cy="52" r="44" fill="none" stroke="#6c7bff" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct/100))+'"/></svg>'
     +'<div class="pct">'+pct+'%</div></div>'
-    +'<div class="grow"><h3>Overall progress</h3><p class="muted">'+done+" of "+allItems.length+" trackers done across "+S.subjects.length+" subjects.</p></div></div>";
+    +'<div class="grow"><h3>Overall progress</h3><p class="muted">'+stats.fullyDone+" of "+stats.totalItems+" fully done (submitted to ma'am / module test attended) across "+S.subjects.length+" subjects.</p></div></div>";
+  html+='<div class="statgrid">'
+    +'<div class="stat"><b>'+stats.completed+'</b><span>Completed by me</span></div>'
+    +'<div class="stat"><b style="color:var(--green)">'+stats.submitted+'</b><span>Submitted to ma\'am</span></div>'
+    +'<div class="stat"><b style="color:var(--amber)">'+stats.needSubmit.length+'</b><span>Need to submit</span></div></div>';
   html+='<div class="statgrid">'
     +'<div class="stat"><b>'+openTasks+'</b><span>Open tasks</span></div>'
     +'<div class="stat"><b style="color:var(--red)">'+overdue.length+'</b><span>Overdue</span></div>'
     +'<div class="stat"><b style="color:var(--amber)">'+warnings.length+'</b><span>Module warnings</span></div></div>';
+  if(stats.needSubmit.length){
+    html+='<div class="needcard"><h3>📤 Completed — need to submit to ma\'am ('+stats.needSubmit.length+")</h3>";
+    stats.needSubmit.slice(0,10).forEach(function(n){
+      html+='<div class="item" onclick="openSubject(\''+esc(n.subjectId)+'\')"><div class="grow">'
+        +esc(n.subjectName)+" — "+esc(n.itemName)+dueHtml(n.due,false)+"</div></div>";
+    });
+    if(stats.needSubmit.length>10)html+='<div class="muted">…and '+(stats.needSubmit.length-10)+" more in Subjects.</div>";
+    html+="</div>";
+  }
   warnings.forEach(function(w){
     html+='<div class="warn" onclick="openSubject(\''+esc(w.sub.id)+'\')">⚠️ <b>'+esc(w.sub.name)+"</b>: only "+w.mi.attended+" of "+w.mi.total+" module tests attended — minimum 2 required.</div>";
   });
   if(overdue.length){
     html+="<h2>Overdue</h2><div class='card'>";
-    overdue.slice(0,8).forEach(function(o){html+='<div class="item"><div class="grow">'+esc(o.label)+dueHtml(o.due,false)+"</div></div>";});
+    overdue.slice(0,8).forEach(function(o){
+      html+='<div class="item"'+(o.subjectId?' onclick="openSubject(\''+esc(o.subjectId)+'\')"':"")
+        +'><div class="grow">'+esc(o.label)+dueHtml(o.due,false)+"</div></div>";
+    });
     html+="</div>";
   }
   if(upcoming.length){
     html+="<h2>Due in next 7 days</h2><div class='card'>";
-    upcoming.slice(0,8).forEach(function(o){html+='<div class="item"><div class="grow">'+esc(o.label)+dueHtml(o.due,false)+"</div></div>";});
+    upcoming.slice(0,8).forEach(function(o){
+      html+='<div class="item"'+(o.subjectId?' onclick="openSubject(\''+esc(o.subjectId)+'\')"':"")
+        +'><div class="grow">'+esc(o.label)+dueHtml(o.due,false)+"</div></div>";
+    });
     html+="</div>";
   }
   html+="<h2>Subjects</h2>";
@@ -800,10 +945,12 @@ function subjectCard(sub){
     +'<div class="row"><div class="grow"><h3>'+esc(sub.name)+'</h3>'
     +'<span class="chip">'+esc(sub.type)+"</span> "
     +(mi?'<span class="chip '+(warn?"missed":"attended")+'">Module tests '+mi.attended+"/"+mi.total+(warn?" · min 2 ⚠️":" ✓")+"</span>":"")
+    +(p&&p.needSubmit?' <span class="chip need-submit">'+p.needSubmit+" need to submit</span>":"")
     +"</div>"
     +(p?'<b>'+p.pct+'%</b>':'<span class="muted">No trackers</span>')
     +"</div>"
-    +(p?'<div class="bar"><div style="width:'+p.pct+'%"></div></div><div class="muted" style="margin-top:6px">'+p.done+" of "+p.total+" done</div>":"")
+    +(p?'<div class="bar"><div style="width:'+p.pct+'%"></div></div><div class="muted" style="margin-top:6px">'
+      +p.done+" of "+p.total+" fully done · "+p.completed+" completed by me · "+p.submitted+" submitted to ma'am</div>":"")
     +"</div>";
 }
 
@@ -835,16 +982,30 @@ function renderSubjectDetail(v){
   var html='<button class="btn ghost small" onclick="go(\'subjects\')">← All subjects</button><div style="height:14px"></div>';
   if(mi&&mi.attended<2)html+='<div class="warn">⚠️ Module tests: '+mi.attended+" of "+mi.total+" attended. You must attend a minimum of 2.</div>";
   else if(mi)html+='<div class="card" style="color:var(--green)">✓ Module test minimum met ('+mi.attended+" attended).</div>";
-  if(p)html+='<div class="card"><div class="row"><div class="grow"><h3>Progress</h3><div class="muted">'+p.done+" of "+p.total+' done</div></div><b>'+p.pct+'%</b></div><div class="bar"><div style="width:'+p.pct+'%"></div></div></div>';
+  if(p)html+='<div class="card"><div class="row"><div class="grow"><h3>Progress</h3><div class="muted">'
+    +p.done+" of "+p.total+" fully done · "+p.completed+" completed by me · "+p.submitted+" submitted to ma'am"
+    +(p.needSubmit?" · "+p.needSubmit+" need to submit":"")
+    +'</div></div><b>'+p.pct+'%</b></div><div class="bar"><div style="width:'+p.pct+'%"></div></div></div>';
   html+='<div class="card">';
   if(!sub.items.length)html+='<div class="empty">No trackers yet.<br>Tap + to add one (e.g. Assignment, Attendance).</div>';
   sub.items.forEach(function(it){
-    html+='<div class="item"><button class="check '+(isDoneItem(it)?"on":"")+'" onclick="toggleItem(\''+esc(it.id)+'\')">'+(isDoneItem(it)?"✓":"")+"</button>"
-      +'<div class="grow" onclick="openEditItem(\''+esc(it.id)+'\')"><h3>'+esc(it.name)+'</h3>'
-      +dueHtml(it.due,isDoneItem(it))
-      +(it.marks?'<div class="muted">Marks: '+esc(it.marks)+"</div>":"")
-      +(it.notes?'<div class="muted">'+esc(it.notes)+"</div>":"")
-      +'</div><span class="chip '+esc(it.status)+'" onclick="openEditItem(\''+esc(it.id)+'\')">'+esc(statusLabel(it.status))+"</span></div>";
+    if(it.kind==="module"){
+      html+='<div class="item"><button class="check '+(isDoneItem(it)?"on":"")+'" onclick="toggleItem(\''+esc(it.id)+'\')">'+(isDoneItem(it)?"✓":"")+"</button>"
+        +'<div class="grow" onclick="openEditItem(\''+esc(it.id)+'\')"><h3>'+esc(it.name)+'</h3>'
+        +dueHtml(it.due,isDoneItem(it))
+        +(it.marks?'<div class="muted">Marks: '+esc(it.marks)+"</div>":"")
+        +(it.notes?'<div class="muted">'+esc(it.notes)+"</div>":"")
+        +'</div><span onclick="openEditItem(\''+esc(it.id)+'\')">'+stageChip(it)+"</span></div>";
+    }else{
+      html+='<div class="item"><div class="grow">'
+        +'<div class="row"><div class="grow" onclick="openEditItem(\''+esc(it.id)+'\')"><h3>'+esc(it.name)+'</h3>'
+        +dueHtml(it.due,itemFullyDone(it))
+        +(it.marks?'<div class="muted">Marks: '+esc(it.marks)+"</div>":"")
+        +(it.notes?'<div class="muted">'+esc(it.notes)+"</div>":"")
+        +'</div><span onclick="openEditItem(\''+esc(it.id)+'\')">'+stageChip(it)+"</span></div>"
+        +stageButtons(it)
+        +"</div></div>";
+    }
   });
   html+="</div>";
   html+='<button class="btn ghost" onclick="openAddItem()">+ Add tracker item</button><div style="height:10px"></div>'
@@ -855,7 +1016,15 @@ function toggleItem(itemId){
   var sub=currentSubject();if(!sub)return;
   var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
   if(it.kind==="module")it.status=it.status==="attended"?"pending":"attended";
-  else it.status=it.status==="done"?"pending":"done";
+  else setItemStage(it,"completed",it.completed!==true,todayStr());
+  save();render();
+}
+function toggleStage(itemId,stage){
+  var sub=currentSubject();if(!sub)return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
+  if(stage==="completed")setItemStage(it,"completed",it.completed!==true,todayStr());
+  else if(stage==="submitted")setItemStage(it,"submitted",it.submitted!==true,todayStr());
+  else return;
   save();render();
 }
 function deleteSubject(){
@@ -926,7 +1095,7 @@ function renderSettings(v){
     +'<div class="card"><h3>💾 Backup</h3><p class="muted">Backups are encrypted with your PIN — anyone with the backup text still needs the PIN to read it. Keep both safe; a lost PIN means a lost backup too.</p>'
     +'<button class="btn ghost" onclick="openExport()">Copy encrypted backup</button><div style="height:10px"></div>'
     +'<button class="btn ghost" onclick="openImport()">Restore from backup</button></div>'
-    +'<div class="card"><h3>About</h3><p class="muted">Submission Tracker v1.1<br>All data is stored encrypted, only on this phone. No internet needed, no permissions.</p></div>'
+    +'<div class="card"><h3>About</h3><p class="muted">Submission Tracker v1.2<br>All data is stored encrypted, only on this phone. No internet needed, no permissions.</p></div>'
     +'<button class="btn red" onclick="openErase()">Erase all data</button>';
 }
 function openExport(){
@@ -1105,19 +1274,34 @@ function doAddItem(){
   var sub=currentSubject();if(!sub)return;
   var name=cleanStr(document.getElementById("aiName").value,200).trim();
   if(!name){alertModal("Name needed","Enter the item name.");return;}
-  sub.items.push({id:uid(),kind:"custom",name:name,status:"pending",due:cleanDate(document.getElementById("aiDue").value),marks:"",notes:""});
+  sub.items.push({id:uid(),kind:"custom",name:name,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",due:cleanDate(document.getElementById("aiDue").value),marks:"",notes:""});
   save();closeModal();render();
 }
 
 function openEditItem(itemId){
   var sub=currentSubject();if(!sub)return;
   var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
-  var statuses=it.kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
+  var isModule=it.kind==="module";
+  var statuses=isModule?["pending","attended","missed"]:["pending","in-progress"];
   var opts=statuses.map(function(s){
     return '<option value="'+esc(s)+'"'+(it.status===s?" selected":"")+">"+esc(statusLabel(s))+"</option>";
   }).join("");
+  var stageHtml="";
+  if(!isModule){
+    stageHtml="<label>Submission stages</label>"
+      +'<div class="checkrow"><input type="checkbox" id="eiCompleted" onchange="stageModalChanged()"'
+      +(it.completed===true?" checked":"")+"><span>Completed by me"
+      +(it.completed===true&&it.completedAt?' <span class="muted">('+esc(fmtDate(it.completedAt))+")</span>":"")
+      +"</span></div>"
+      +'<div class="checkrow"><input type="checkbox" id="eiSubmitted" onchange="stageModalChanged()"'
+      +(it.submitted===true?" checked":"")+"><span>Submitted to ma'am"
+      +(it.submitted===true&&it.submittedAt?' <span class="muted">('+esc(fmtDate(it.submittedAt))+")</span>":"")
+      +"</span></div>"
+      +'<p class="muted">Ticking "Submitted to ma\'am" also ticks "Completed by me". Unticking "Completed by me" clears both.</p>';
+  }
   openModal("<h2 style='margin-top:0'>"+esc(it.name)+"</h2><p class='muted'>"+esc(sub.name)+"</p>"
     +"<label>Status</label><select id='eiStatus'>"+opts+"</select>"
+    +stageHtml
     +"<label>Due date</label><input id='eiDue' type='date' value='"+esc(it.due)+"'>"
     +"<label>Marks (optional)</label><input id='eiMarks' placeholder='e.g. 18/20' value='"+esc(it.marks)+"'>"
     +"<label>Notes</label><textarea id='eiNotes' rows='3' placeholder='Anything to remember…'>"+esc(it.notes)+"</textarea>"
@@ -1125,12 +1309,29 @@ function openEditItem(itemId){
     +"<button class='btn ghost' onclick='closeModal()'>Cancel</button>"
     +"<button class='btn' onclick=\"saveItem('"+esc(it.id)+"')\">Save</button></div>");
 }
+function stageModalChanged(){
+  var c=document.getElementById("eiCompleted"),s=document.getElementById("eiSubmitted");
+  if(!c||!s)return;
+  if(s.checked)c.checked=true;
+  if(!c.checked)s.checked=false;
+}
 function saveItem(itemId){
   var sub=currentSubject();if(!sub)return;
   var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
-  var allowed=it.kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
-  var status=document.getElementById("eiStatus").value;
-  it.status=allowed.indexOf(status)>=0?status:"pending";
+  if(it.kind==="module"){
+    var allowed=["pending","attended","missed"];
+    var status=document.getElementById("eiStatus").value;
+    it.status=allowed.indexOf(status)>=0?status:"pending";
+  }else{
+    var base=document.getElementById("eiStatus").value;
+    it.status=(base==="in-progress")?"in-progress":"pending";
+    var wantCompleted=document.getElementById("eiCompleted").checked===true;
+    var wantSubmitted=document.getElementById("eiSubmitted").checked===true;
+    if(wantSubmitted)wantCompleted=true;
+    setItemStage(it,"completed",wantCompleted,todayStr());
+    setItemStage(it,"submitted",wantSubmitted,todayStr());
+    if(!wantCompleted&&base==="in-progress")it.status="in-progress";
+  }
   it.due=cleanDate(document.getElementById("eiDue").value);
   it.marks=cleanStr(document.getElementById("eiMarks").value,50).trim();
   it.notes=cleanStr(document.getElementById("eiNotes").value,5000).trim();

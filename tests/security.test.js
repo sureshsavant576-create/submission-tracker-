@@ -1,5 +1,5 @@
 "use strict";
-/* Security tests for the Submission Tracker v1.1 vault.
+/* Security tests for the Submission Tracker vault (v1.1 crypto, v1.2 two-stage submissions).
    Extracts the SECURITY CORE section from the shipped index.html and tests
    it against Node's crypto as an independent oracle, plus known vectors,
    migration, tamper, throttle, XSS and malicious-backup cases.
@@ -271,6 +271,164 @@ ok("constTimeEq correctness", () => {
   assert(constTimeEq(new Uint8Array([1, 2]), new Uint8Array([1, 2])));
   assert(!constTimeEq(new Uint8Array([1, 2]), new Uint8Array([1, 3])));
   assert(!constTimeEq(new Uint8Array([1]), new Uint8Array([1, 2])));
+});
+
+console.log("Two-stage submission (Completed by me / Submitted to ma'am)");
+const stageItem = (over) => Object.assign({
+  id: "i", kind: "aba", name: "ABA", status: "pending",
+  completed: false, completedAt: "", submitted: false, submittedAt: "",
+  due: "", marks: "", notes: ""
+}, over || {});
+ok("toggle completed on/off records and clears date", () => {
+  const it = stageItem();
+  setItemStage(it, "completed", true, "2026-12-12");
+  assert.strictEqual(it.completed, true);
+  assert.strictEqual(it.completedAt, "2026-12-12");
+  assert.strictEqual(it.submitted, false);
+  assert.strictEqual(it.status, "in-progress");
+  assert(itemNeedsSubmit(it));
+  assert(!itemFullyDone(it), "completed alone is not fully done");
+  setItemStage(it, "completed", true, "2026-12-20"); /* re-tick keeps original date */
+  assert.strictEqual(it.completedAt, "2026-12-12");
+  setItemStage(it, "completed", false, "2026-12-21");
+  assert.strictEqual(it.completed, false);
+  assert.strictEqual(it.completedAt, "");
+  assert.strictEqual(it.status, "pending");
+});
+ok("submitted implies completed; uncomplete clears submitted", () => {
+  const it = stageItem();
+  setItemStage(it, "submitted", true, "2026-12-13");
+  assert.strictEqual(it.completed, true);
+  assert.strictEqual(it.completedAt, "2026-12-13");
+  assert.strictEqual(it.submitted, true);
+  assert.strictEqual(it.submittedAt, "2026-12-13");
+  assert.strictEqual(it.status, "done");
+  assert(itemFullyDone(it));
+  assert(!itemNeedsSubmit(it));
+  setItemStage(it, "submitted", false, "2026-12-14");
+  assert.strictEqual(it.submitted, false);
+  assert.strictEqual(it.submittedAt, "");
+  assert.strictEqual(it.completed, true, "unsubmit keeps completed");
+  assert.strictEqual(it.completedAt, "2026-12-13");
+  assert.strictEqual(it.status, "in-progress");
+  setItemStage(it, "submitted", true, "2026-12-15");
+  setItemStage(it, "completed", false, "2026-12-16");
+  assert.strictEqual(it.completed, false);
+  assert.strictEqual(it.submitted, false, "uncomplete also unsubmits");
+  assert.strictEqual(it.submittedAt, "");
+  assert.strictEqual(it.status, "pending");
+});
+ok("module tests have no stages", () => {
+  const it = stageItem({ kind: "module", status: "attended" });
+  setItemStage(it, "submitted", true, "2026-12-13");
+  assert.strictEqual(it.completed, false);
+  assert.strictEqual(it.submitted, false);
+  assert.strictEqual(it.status, "attended");
+  assert(itemFullyDone(it));
+  assert(!itemNeedsSubmit(it));
+});
+ok("migration: legacy done -> completed, NOT submitted; others unchanged", () => {
+  const clean = sanitizeState({ subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "done", due: "", marks: "", notes: "" },
+    { id: "2", kind: "coursera", name: "Coursera", status: "in-progress", due: "", marks: "", notes: "" },
+    { id: "3", kind: "report", name: "Report", status: "pending", due: "", marks: "", notes: "" },
+    { id: "4", kind: "module", name: "Module Test 1", status: "attended", due: "", marks: "", notes: "" }
+  ] }], tasks: [] });
+  const [aba, coursera, report, mod] = clean.subjects[0].items;
+  assert.strictEqual(aba.completed, true);
+  assert.strictEqual(aba.submitted, false, "submission never assumed on migration");
+  assert.strictEqual(aba.status, "in-progress");
+  assert(itemNeedsSubmit(aba));
+  assert.strictEqual(coursera.completed, false);
+  assert.strictEqual(coursera.status, "in-progress");
+  assert.strictEqual(report.completed, false);
+  assert.strictEqual(report.status, "pending");
+  assert.strictEqual(mod.completed, false);
+  assert.strictEqual(mod.submitted, false);
+  assert.strictEqual(mod.status, "attended");
+});
+ok("new stage fields survive sanitize; bogus values sanitised", () => {
+  const clean = sanitizeState({ subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "done", completed: true, completedAt: "2026-12-10",
+      submitted: true, submittedAt: "2026-12-11", due: "", marks: "", notes: "" },
+    { id: "2", kind: "aba", name: "Bogus types", status: "done", completed: "yes", submitted: 1,
+      completedAt: "2026-13-01", submittedAt: { evil: true }, due: "", marks: "", notes: "" },
+    { id: "3", kind: "report", name: "Submitted w/o completed", status: "pending", completed: false,
+      submitted: true, completedAt: "", submittedAt: "2026-12-11", due: "", marks: "", notes: "" },
+    { id: "4", kind: "report", name: "Dates without stages", status: "pending", completed: false,
+      submitted: false, completedAt: "2026-12-10", submittedAt: "2026-12-11", due: "", marks: "", notes: "" },
+    JSON.parse('{"id":"5","kind":"custom","name":"Proto","status":"pending","completed":true,'
+      + '"completedAt":"2026-12-10","submitted":false,"submittedAt":"","due":"","marks":"","notes":"",'
+      + '"__proto__":{"polluted":true}}')
+  ] }], tasks: [] });
+  const items = clean.subjects[0].items;
+  assert.strictEqual(items[0].completedAt, "2026-12-10");
+  assert.strictEqual(items[0].submittedAt, "2026-12-11");
+  assert.strictEqual(items[0].status, "done");
+  /* non-boolean stage values do not count; legacy "done" mapping applies
+     only when both fields are absent, here they are present-but-bogus */
+  assert.strictEqual(items[1].completed, false);
+  assert.strictEqual(items[1].submitted, false);
+  assert.strictEqual(items[1].completedAt, "");
+  assert.strictEqual(items[1].submittedAt, "");
+  assert.strictEqual(items[2].completed, true, "submitted implies completed");
+  assert.strictEqual(items[2].status, "done");
+  assert.strictEqual(items[3].completedAt, "", "date cleared when stage off");
+  assert.strictEqual(items[3].submittedAt, "");
+  assert.strictEqual(items[4].completed, true);
+  assert.strictEqual({}.polluted, undefined);
+});
+ok("backup round-trip keeps stages; old backups migrate on restore", () => {
+  const state = sanitizeState({ subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "done", completed: true, completedAt: "2026-12-10",
+      submitted: true, submittedAt: "2026-12-11", due: "", marks: "", notes: "" } ] }], tasks: [] });
+  const backup = makeBackup("12345678", state, 20000);
+  const restored = sanitizeState(openBackup("12345678", backup));
+  assert.strictEqual(restored.subjects[0].items[0].submitted, true);
+  assert.strictEqual(restored.subjects[0].items[0].submittedAt, "2026-12-11");
+  /* v1.1 encrypted backup payload: items have status only, no stage fields */
+  const oldPayload = { subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "done", due: "", marks: "", notes: "" } ] }],
+    tasks: [], customTypes: {} };
+  const oldBackup = makeBackup("12345678", oldPayload, 20000);
+  const migrated = sanitizeState(openBackup("12345678", oldBackup));
+  assert.strictEqual(migrated.subjects[0].items[0].completed, true);
+  assert.strictEqual(migrated.subjects[0].items[0].submitted, false);
+  /* v1.0 plaintext backup payload: same mapping, PIN field ignored */
+  const legacy = sanitizeState(Object.assign({ pin: { salt: "x", hash: "00".repeat(32) } }, oldPayload));
+  assert.strictEqual(legacy.subjects[0].items[0].completed, true);
+  assert.strictEqual(legacy.subjects[0].items[0].submitted, false);
+  assert(!("pin" in legacy));
+});
+ok("dashboard stats: completed vs submitted vs need-to-submit vs overdue", () => {
+  const subjects = sanitizeState({ subjects: [
+    { id: "s1", name: "CN", type: "Theory", items: [
+      { id: "1", kind: "aba", name: "ABA", status: "in-progress", completed: true,
+        completedAt: "2026-12-10", submitted: false, submittedAt: "", due: "2026-12-11", marks: "", notes: "" },
+      { id: "2", kind: "coursera", name: "Coursera", status: "done", completed: true,
+        completedAt: "2026-12-09", submitted: true, submittedAt: "2026-12-10", due: "2026-12-11", marks: "", notes: "" },
+      { id: "3", kind: "module", name: "Module Test 1", status: "attended", due: "2026-12-11", marks: "", notes: "" },
+      { id: "4", kind: "module", name: "Module Test 2", status: "pending", due: "2026-12-11", marks: "", notes: "" }
+    ] },
+    { id: "s2", name: "DevOps Lab", type: "Lab", items: [
+      { id: "5", kind: "report", name: "Report Finalisation", status: "pending",
+        completed: false, submitted: false, due: "2026-12-20", marks: "", notes: "" }
+    ] }
+  ], tasks: [] }).subjects;
+  const stats = submissionStats(subjects, "2026-12-12");
+  assert.strictEqual(stats.submissionItems, 3);
+  assert.strictEqual(stats.completed, 2);
+  assert.strictEqual(stats.submitted, 1);
+  assert.strictEqual(stats.needSubmit.length, 1);
+  assert.strictEqual(stats.needSubmit[0].itemName, "ABA");
+  assert.strictEqual(stats.moduleAttended, 1);
+  assert.strictEqual(stats.moduleTotal, 2);
+  assert.strictEqual(stats.fullyDone, 2, "submitted + attended only");
+  assert.strictEqual(stats.totalItems, 5);
+  /* overdue: ABA (completed but not submitted) + pending module test;
+     submitted Coursera and attended module test are NOT overdue */
+  assert.deepStrictEqual(stats.overdue.map((o) => o.itemName), ["ABA", "Module Test 2"]);
+  assert.strictEqual(stats.overdue[0].needsSubmit, true);
 });
 
 console.log("\nAll " + passed + " security tests passed.");

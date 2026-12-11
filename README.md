@@ -6,10 +6,32 @@ All data is stored on-device only; the app requests no permissions
 and needs no internet.
 
 - Package: `com.suresh.submissiontracker`
-- Version: 1.1 (versionCode 2)
+- Version: 1.2 (versionCode 3)
 - minSdk 26 (Android 8.0+), targetSdk 34
 
-## Security model (v1.1)
+## Two-stage submissions (v1.2)
+
+Every submission tracker (ABA, Coursera, Open-Ended Project, Record
+Finalisation, Report Finalisation, custom items) has two stages, each
+with its own toggle and date:
+
+1. **Completed by me** — the work is finished.
+2. **Submitted to ma'am** — it has actually been handed in.
+
+Marking "Submitted to ma'am" also marks "Completed by me"; unmarking
+"Completed by me" clears both. An item counts as fully done only once
+submitted. The dashboard shows completed vs submitted counts and a
+prominent "Completed — need to submit to ma'am" list, and an item past
+its due date stays overdue until submitted, even if completed.
+Module tests keep attended/missed/pending (minimum 2 attended) and
+have no submission stages.
+
+Migration: items marked "done" in v1.0/v1.1 become "Completed by me"
+with "Submitted to ma'am" unticked — submission is never assumed.
+Old backups (v1.1 encrypted, v1.0 plaintext) restore with the same
+mapping; new backups include both stages and their dates.
+
+## Security model (v1.1, re-checked in v1.2)
 
 The 8-digit PIN is not just a UI gate — it is the encryption key.
 
@@ -39,8 +61,10 @@ The 8-digit PIN is not just a UI gate — it is the encryption key.
   them is ignored and the app warns that they are readable by anyone.
 - **Restore/import validation.** Restored or migrated state is rebuilt
   field-by-field against a whitelist (ids, statuses, kinds, priorities,
-  dates, sizes), prototype-polluting keys are rejected, and all
-  user-entered strings are HTML-escaped when rendered.
+  dates, sizes, and the v1.2 stage fields — only literal booleans and
+  real calendar dates count, submitted implies completed),
+  prototype-polluting keys are rejected, and all user-entered strings
+  are HTML-escaped when rendered.
 - **WebView hardening.** No JavaScript bridge, navigation and
   subresource loads locked to the bundled asset, file/content access
   from file URLs disabled, mixed content and network loads blocked,
@@ -64,8 +88,8 @@ rooted/unlocked device. There is deliberately no PIN recovery.
 ## Tests
 
 ```bash
-node tests/security.test.js   # crypto vectors/oracle, tamper, throttle, XSS, backup
-node tests/app-flow.test.js   # PIN setup/unlock/lock/change + v1.0 migration (DOM stub)
+node tests/security.test.js   # crypto vectors/oracle, tamper, throttle, XSS, backup, two-stage logic/migration
+node tests/app-flow.test.js   # PIN setup/unlock/lock/change, two-stage flow, v1.0 migration (DOM stub)
 ```
 
 ## Rebuild / update

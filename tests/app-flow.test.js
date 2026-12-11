@@ -1,7 +1,7 @@
 "use strict";
 /* End-to-end logic test of the shipped page script with a minimal DOM stub:
    fresh PIN setup, encrypted storage, lock/unlock, wrong-PIN throttle
-   counters, and v1.0 plaintext -> v1.1 encrypted migration.
+   counters, and v1.0 plaintext -> encrypted migration + v1.2 two-stage flow.
    Run: node tests/app-flow.test.js */
 const fs = require("fs");
 const path = require("path");
@@ -85,6 +85,43 @@ function enterPin(app, pin) {
   assert(!vaultBlob.includes("12345678"), "PIN not at rest");
   assert(!storage.has("submissionTracker.v1"));
 
+  /* two-stage flow: Completed by me -> Submitted to ma'am */
+  const cn = theory[0];
+  const aba = cn.items.find((i) => i.kind === "aba");
+  assert.strictEqual(aba.completed, false);
+  assert.strictEqual(aba.submitted, false);
+  app.openSubject(cn.id);
+  let detailHtml = app.document.getElementById("view").innerHTML;
+  assert(detailHtml.includes("Completed by me"), "stage 1 label rendered");
+  assert(detailHtml.includes("Submitted to ma'am"), "stage 2 label rendered");
+  app.toggleStage(aba.id, "completed");
+  assert.strictEqual(aba.completed, true);
+  assert.strictEqual(aba.completedAt, app.todayStr(), "completion date recorded");
+  assert.strictEqual(aba.submitted, false);
+  app.go("dashboard");
+  let dashHtml = app.document.getElementById("view").innerHTML;
+  assert(dashHtml.includes("Completed — need to submit to ma'am (1)"),
+    "dashboard need-to-submit list shows the ABA");
+  assert(dashHtml.includes("Need to submit"), "dashboard need-to-submit stat");
+  app.openSubject(cn.id);
+  app.toggleStage(aba.id, "submitted");
+  assert.strictEqual(aba.submitted, true);
+  assert.strictEqual(aba.submittedAt, app.todayStr(), "submission date recorded");
+  assert.strictEqual(aba.status, "done");
+  app.go("dashboard");
+  dashHtml = app.document.getElementById("view").innerHTML;
+  assert(!dashHtml.includes("need to submit to ma'am (1)"), "submitted item leaves need-to-submit list");
+  /* uncompleting clears submission too; state persists encrypted */
+  app.openSubject(cn.id);
+  app.toggleStage(aba.id, "completed");
+  assert.strictEqual(aba.completed, false);
+  assert.strictEqual(aba.submitted, false);
+  assert.strictEqual(aba.submittedAt, "");
+  app.toggleStage(aba.id, "submitted"); /* submitted implies completed */
+  assert.strictEqual(aba.completed, true);
+  assert.strictEqual(aba.submitted, true);
+  console.log("  ok - two-stage toggles, dates, dashboard need-to-submit");
+
   /* mutate + save, then lock: memory wiped */
   app.S.tasks.push({ id: app.uid(), title: "Secret task", subjectId: "", due: "", priority: "high", done: false });
   app.save();
@@ -149,6 +186,10 @@ function enterPin(app, pin) {
   assert(storage.has("submissionTracker.v2"), "encrypted vault created");
   assert(!storage.get("submissionTracker.v2").includes("migrated note"));
   assert.strictEqual(app.S.subjects[0].items[0].notes, "migrated note");
+  assert.strictEqual(app.S.subjects[0].items[0].completed, true,
+    "legacy done migrates to Completed by me");
+  assert.strictEqual(app.S.subjects[0].items[0].submitted, false,
+    "legacy done does NOT assume Submitted to ma'am");
   assert.strictEqual(app.S.tasks[0].title, "Old task");
   app.lockNow();
   enterPin(app, pin); /* same PIN now opens the vault */
