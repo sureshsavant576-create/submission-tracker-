@@ -11,7 +11,9 @@ const assert = require("assert");
 
 const html = fs.readFileSync(
   path.join(__dirname, "..", "app", "src", "main", "assets", "index.html"), "utf8");
-const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+/* All inline scripts in order (boot watchdog + main app script). */
+const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map((m) => m[1]).join("\n;\n");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function makeElement() {
@@ -49,6 +51,7 @@ function boot(storage) {
   const sandbox = {
     console, setTimeout, clearTimeout, setInterval, clearInterval,
     document, localStorage, navigator: {}, crypto: nodeCrypto.webcrypto,
+    location: { reload() {} },
     TextEncoder, TextDecoder, btoa, atob, alert() {}
   };
   sandbox.window = sandbox;
@@ -197,6 +200,69 @@ function enterPin(app, pin) {
   assert.strictEqual(app.unlocked, true);
   assert.strictEqual(app.S.subjects[0].name, "Automata Theory");
   console.log("  ok - v1.0 -> v1.1 migration keeps PIN and data, wipes plaintext");
+
+  /* --- v1.2.1 startup hardening --- */
+  /* Damaged-but-authenticated vault contents must not brick unlock
+     (v1.2 said "Could not unlock" forever for shapes like these). */
+  storage = new Map();
+  app = boot(storage);
+  const weird = { subjects: [
+      { id: "a", name: "Computer Networks", type: "Theory", items: [
+        { id: "i1", kind: "aba", name: "ABA", status: "done", due: "", marks: "", notes: "" },
+        null] },
+      { id: "b", name: "   ", type: "Lab", items: [] }],
+    tasks: [{ id: "t", title: "Task", subjectId: "a", due: "", priority: "high", done: false }],
+    customTypes: {} };
+  storage.set("submissionTracker.v2",
+    JSON.stringify(app.makeVault("12345678", weird, 100000).vault));
+  app = boot(storage);
+  enterPin(app, "12345678");
+  await sleep(3000);
+  assert.strictEqual(app.unlocked, true, "damaged vault data still unlocks (repaired)");
+  assert.strictEqual(app.S.subjects[0].items[0].completed, true);
+  assert.strictEqual(app.S.subjects[0].items[0].submitted, false);
+  assert(app.document.getElementById("view").innerHTML.includes("need to submit"),
+    "dashboard renders after repair");
+  /* render error -> recoverable screen, not a blank app */
+  const goodSubjects = app.S.subjects;
+  app.S.subjects = [null];
+  app.go("dashboard");
+  const errHtml = app.document.getElementById("view").innerHTML;
+  assert(errHtml.includes("Something went wrong"), "render error shows recovery screen");
+  assert(errHtml.includes("Try again"), "recovery screen offers retry");
+  app.S.subjects = goodSubjects;
+  app.go("dashboard");
+  assert(app.document.getElementById("view").innerHTML.includes("Overall progress"),
+    "retry recovers the dashboard");
+  console.log("  ok - damaged vault repairs on unlock; render errors recover");
+
+  /* Clock-shifted throttle timestamp must clamp to the 5-minute cap,
+     not lock the keypad for a day. */
+  storage = new Map();
+  storage.set("submissionTracker.lock",
+    JSON.stringify({ fails: 9, until: Date.now() + 86400000 }));
+  app = boot(storage);
+  assert(app.lockRemainingMs() <= 300000, "lockout clamped to 5 minutes");
+  assert(app.lockRemainingMs() > 0, "lockout still applies");
+  const clamped = JSON.parse(storage.get("submissionTracker.lock"));
+  assert(clamped.until - Date.now() <= 300000, "clamp persisted");
+  console.log("  ok - clock-shifted lockout clamped to 5-minute cap");
+
+  /* Backgrounding clears a partially entered PIN, even mid-setup. */
+  storage = new Map();
+  app = boot(storage);
+  assert.strictEqual(app.pinMode, "setup1");
+  app.pinKey("1"); app.pinKey("2"); app.pinKey("3");
+  assert.strictEqual(app.pinBuf, "123");
+  app.__lock();
+  assert.strictEqual(app.pinBuf, "", "partial PIN cleared on background");
+  enterPin(app, "12345678");
+  await sleep(300);
+  assert.strictEqual(app.pinMode, "setup2");
+  app.__lock();
+  assert.strictEqual(app.pinMode, "setup1", "mid-setup background restarts setup");
+  assert.strictEqual(app.pinFirst, "", "first PIN entry forgotten on background");
+  console.log("  ok - backgrounding clears partial PIN entry");
 
   console.log("\nAll app-flow tests passed.");
   process.exit(0); /* app inactivity/countdown timers would keep Node alive */

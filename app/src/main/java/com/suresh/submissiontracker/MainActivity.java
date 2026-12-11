@@ -7,16 +7,22 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.TextView;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -25,6 +31,8 @@ public class MainActivity extends Activity {
     private static final String APP_URL = "file:///android_asset/index.html";
     private WebView webView;
     private boolean needsLock = false;
+    private boolean retriedLoad = false;
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -37,7 +45,41 @@ public class MainActivity extends Activity {
         // Never allow WebView remote debugging, even if the build changes.
         WebView.setWebContentsDebuggingEnabled(false);
 
-        webView = new WebView(this);
+        if (!createWebView()) {
+            // WebView provider missing/disabled on this phone: explain
+            // instead of crashing to the home screen. Data is untouched.
+            TextView msg = new TextView(this);
+            msg.setText("Submission Tracker could not start because Android "
+                    + "System WebView is unavailable on this phone.\n\n"
+                    + "Please update or enable \"Android System WebView\" "
+                    + "(and Chrome, if present) in the Play Store / Settings, "
+                    + "then open the app again. Your data and PIN are not changed.");
+            msg.setTextColor(Color.WHITE);
+            msg.setBackgroundColor(Color.parseColor("#0f1220"));
+            msg.setGravity(Gravity.CENTER);
+            int pad = (int) (24 * getResources().getDisplayMetrics().density);
+            msg.setPadding(pad, pad, pad, pad);
+            setContentView(msg);
+            return;
+        }
+        setContentView(webView);
+
+        // Always start on the PIN screen. No WebView state is saved or
+        // restored, so a recreated activity cannot resurrect unlocked
+        // content; data itself lives in the encrypted vault.
+        webView.loadUrl(APP_URL);
+    }
+
+    /** Creates and configures the WebView. Returns false if the WebView
+        provider is unavailable (constructor throws). */
+    private boolean createWebView() {
+        WebView wv;
+        try {
+            wv = new WebView(this);
+        } catch (Throwable t) {
+            return false;
+        }
+        webView = wv;
         webView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
@@ -107,16 +149,70 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                retriedLoad = false;
+                // The page is up (PIN screen): never stay invisible.
+                if (view == webView) view.setVisibility(View.VISIBLE);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request,
+                                        WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (!request.isForMainFrame() || view != webView) return;
+                // Main page failed to load: retry once, then offer a
+                // manual retry instead of a silent blank screen.
+                if (!retriedLoad) {
+                    retriedLoad = true;
+                    handler.postDelayed(() -> {
+                        if (webView != null) webView.loadUrl(APP_URL);
+                    }, 400);
+                } else if (!isFinishing()) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Could not open Submission Tracker")
+                            .setMessage("The app page did not load. Your data and PIN are not changed.")
+                            .setNegativeButton("Exit", (dialog, which) -> finish())
+                            .setPositiveButton("Try again", (dialog, which) -> {
+                                retriedLoad = false;
+                                if (webView != null) webView.loadUrl(APP_URL);
+                            })
+                            .show();
+                }
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // Renderer died (memory pressure / WebView update): the
+                // old view would stay blank forever. Recreate it and land
+                // back on the PIN screen; vault data is unaffected.
+                if (view != webView) return true;
+                ViewGroup parent = (ViewGroup) view.getParent();
+                if (parent != null) parent.removeView(view);
+                view.destroy();
+                webView = null;
+                needsLock = false;
+                retriedLoad = false;
+                if (createWebView()) {
+                    setContentView(webView);
+                    webView.loadUrl(APP_URL);
+                } else if (!isFinishing()) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("Could not open Submission Tracker")
+                            .setMessage("Android System WebView stopped. Please reopen the app. "
+                                    + "Your data and PIN are not changed.")
+                            .setPositiveButton("Exit", (dialog, which) -> finish())
+                            .show();
+                }
+                return true; // handled: do not kill the app process
+            }
+
+            @Override
             public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
                 handler.cancel(); // never proceed past a TLS error
             }
         });
-        setContentView(webView);
-
-        // Always start on the PIN screen. No WebView state is saved or
-        // restored, so a recreated activity cannot resurrect unlocked
-        // content; data itself lives in the encrypted vault.
-        webView.loadUrl(APP_URL);
+        return true;
     }
 
     @Override
@@ -135,17 +231,27 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (needsLock && webView != null) {
+        if (webView == null) return;
+        if (needsLock) {
             needsLock = false;
+            // Lock first, then show. Visibility is restored immediately
+            // (and again via a posted fallback) so a missing JS callback
+            // can never leave the app opening to an invisible screen.
+            // Content was already locked + hidden in onStop, and the
+            // page itself lands on the PIN screen.
             webView.evaluateJavascript(
                     "window.__lock && window.__lock()",
                     new ValueCallback<String>() {
                         @Override
                         public void onReceiveValue(String value) {
-                            webView.setVisibility(View.VISIBLE);
+                            if (webView != null) webView.setVisibility(View.VISIBLE);
                         }
                     });
-        } else if (webView != null) {
+            webView.setVisibility(View.VISIBLE);
+            handler.postDelayed(() -> {
+                if (webView != null) webView.setVisibility(View.VISIBLE);
+            }, 600);
+        } else {
             webView.setVisibility(View.VISIBLE);
         }
     }
@@ -179,6 +285,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (webView != null) {
             webView.stopLoading();
             webView.clearHistory();

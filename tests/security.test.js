@@ -252,6 +252,38 @@ ok("absurd structures rejected", () => {
   assert.throws(() => sanitizeState({ subjects: [{ name: "x", items: new Array(201).fill({ name: "y" }) }] }));
   assert.throws(() => sanitizeState({ subjects: [{ name: "   ", items: [] }] }));
 });
+ok("sanitizeStateSafe repairs own-vault damage instead of bricking unlock", () => {
+  /* strict mode (backup restore) still rejects these */
+  assert.throws(() => sanitizeState({ subjects: [{ name: "x", items: [null] }] }));
+  const repaired = sanitizeStateSafe({ subjects: [
+    { id: "a", name: "Computer Networks", type: "Theory", items: [
+      { id: "i1", kind: "aba", name: "ABA", status: "done", due: "", marks: "", notes: "" },
+      null, "junk", 42] },
+    { id: "b", name: "   ", type: "Lab", items: [] },
+    null],
+    tasks: [{ id: "t", title: "Task", subjectId: "a", due: "", priority: "high", done: false }, null],
+    customTypes: {} });
+  assert.strictEqual(repaired.subjects.length, 2, "bad subject entry skipped, good ones kept");
+  assert.strictEqual(repaired.subjects[0].items.length, 1, "bad items skipped");
+  assert.strictEqual(repaired.subjects[0].items[0].completed, true, "legacy done still migrates");
+  assert.strictEqual(repaired.subjects[0].items[0].submitted, false);
+  assert.strictEqual(repaired.subjects[1].name, "Subject", "blank name gets a safe default");
+  assert.strictEqual(repaired.tasks.length, 1);
+  /* missing/garbage top-level shapes repair to empty, never throw */
+  assert.deepStrictEqual(sanitizeStateSafe(null).subjects, []);
+  assert.deepStrictEqual(sanitizeStateSafe({ subjects: "nope", tasks: 7 }).subjects, []);
+  /* over the strict cap but legitimate: repair keeps them (bounded) */
+  const many = sanitizeStateSafe({ subjects: new Array(250).fill(0).map((_, i) =>
+    ({ name: "S" + i, items: [] })), tasks: [] });
+  assert.strictEqual(many.subjects.length, 250);
+});
+ok("errorCode leaks nothing but a safe class name", () => {
+  assert.strictEqual(errorCode(new TypeError("secret note text 12345678")), "TypeError");
+  assert.strictEqual(errorCode({ name: "<script>alert(1)</script>" }), "scriptalert1script");
+  assert.strictEqual(errorCode(null), "Error");
+  assert.strictEqual(errorCode({}), "Error");
+  assert(!errorCode(new Error("pin 12345678")).includes("12345678"));
+});
 ok("duplicate ids de-duplicated", () => {
   const clean = sanitizeState({ subjects: [
     { id: "same", name: "A", type: "Theory", items: [] },

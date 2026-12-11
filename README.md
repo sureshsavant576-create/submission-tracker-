@@ -6,7 +6,7 @@ All data is stored on-device only; the app requests no permissions
 and needs no internet.
 
 - Package: `com.suresh.submissiontracker`
-- Version: 1.2 (versionCode 3)
+- Version: 1.2.1 (versionCode 4)
 - minSdk 26 (Android 8.0+), targetSdk 34
 
 ## Two-stage submissions (v1.2)
@@ -31,7 +31,28 @@ with "Submitted to ma'am" unticked — submission is never assumed.
 Old backups (v1.1 encrypted, v1.0 plaintext) restore with the same
 mapping; new backups include both stages and their dates.
 
-## Security model (v1.1, re-checked in v1.2)
+## Startup hardening (v1.2.1)
+
+v1.2 could fail to open on some phones. v1.2.1 fixes every
+blank-screen / cannot-unlock path found, without changing data or PIN:
+
+- The user's own PIN-authenticated vault is sanitised in repair mode:
+  a damaged record is skipped/defaulted instead of making unlock fail
+  forever. Backup restore stays strict.
+- A brute-force lockout timestamp further out than the 5-minute cap
+  (phone clock moved) is clamped instead of locking the keypad for
+  hours or days.
+- A boot watchdog shows a visible "did not start" message with a retry
+  button if the page script cannot run on the phone's WebView; render
+  errors show a recoverable screen with a diagnostic code (error class
+  only — never data, PIN or state) instead of a blank app.
+- Native side: the WebView can no longer stay stuck invisible after
+  backgrounding, a dead WebView renderer is recreated back to the PIN
+  screen instead of a permanent blank view, main-page load errors
+  retry once then offer a manual retry, and a missing/disabled
+  Android System WebView shows an explanation instead of crashing.
+
+## Security model (v1.1, re-checked in v1.2 and v1.2.1)
 
 The 8-digit PIN is not just a UI gate — it is the encryption key.
 
@@ -51,7 +72,9 @@ The 8-digit PIN is not just a UI gate — it is the encryption key.
   The counter resets on a correct PIN; there is no data wipe and no
   permanent lockout.
 - **Auto-lock.** The app locks when backgrounded (native `onStop` +
-  page visibility) and after 5 minutes without interaction. Locking
+  page visibility) and after 5 minutes without interaction.
+  Backgrounding also clears any partially entered PIN, including
+  mid-setup. Locking
   wipes the decrypted state and key from memory. `FLAG_SECURE` keeps
   content out of screenshots, screen recording and the recents
   thumbnail (this also blocks the user's own screenshots).

@@ -117,6 +117,23 @@ nav button.active{color:var(--accent)}
 <div id="modalRoot"></div>
 
 <script>
+/* Boot watchdog: if the main script fails to parse or run on this
+   WebView, say so visibly (with a retry) instead of a dead PIN screen.
+   It never touches stored data or the PIN. */
+window.__bootTimer=setTimeout(function(){
+  if(window.__booted)return;
+  var m=document.getElementById("pinMsg");
+  if(m){m.className="";m.textContent="The app did not start properly on this phone. Tap the round button to try again. Your data and PIN are not changed.";}
+  var kp=document.getElementById("keypad");
+  if(kp&&!kp.children.length){
+    var b=document.createElement("button");
+    b.textContent="↻";b.title="Try again";
+    b.onclick=function(){location.reload();};
+    kp.appendChild(b);
+  }
+},4000);
+</script>
+<script>
 "use strict";
 /* === SECURITY CORE START (pure functions, unit-tested in Node; no DOM) ===
    Construction (v1.1):
@@ -399,21 +416,52 @@ function cleanDate(v){
   if(d.getFullYear()!==+p[0]||d.getMonth()!==+p[1]-1||d.getDate()!==+p[2])return "";
   return v;
 }
-function sanitizeState(raw){
-  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new Error("invalid state");
-  if(!Array.isArray(raw.subjects)||raw.subjects.length>200)throw new Error("invalid state");
+/* Strict by default (backup restore). With repair=true — used only for
+   the user's own PIN-authenticated vault / legacy data on this device —
+   unusable entries are skipped or given safe defaults instead of
+   throwing, so one damaged record can never brick unlock. Repair caps
+   are higher but still bounded. Whitelist rebuilding is identical. */
+function sanitizeState(raw,repair){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw)){
+    if(repair)return {subjects:[],tasks:[],customTypes:Object.create(null)};
+    throw new Error("invalid state");
+  }
+  var maxSubjects=repair?2000:200,maxItems=repair?2000:200,maxTasks=repair?10000:1000;
+  var rawSubjects=Array.isArray(raw.subjects)?raw.subjects:(repair?[]:null);
+  if(!rawSubjects||(!repair&&rawSubjects.length>maxSubjects))throw new Error("invalid state");
+  if(repair)rawSubjects=rawSubjects.slice(0,maxSubjects);
   var rawTasks=raw.tasks===undefined?[]:raw.tasks;
-  if(!Array.isArray(rawTasks)||rawTasks.length>1000)throw new Error("invalid state");
+  if(!Array.isArray(rawTasks)){
+    if(!repair)throw new Error("invalid state");
+    rawTasks=[];
+  }
+  if(!repair&&rawTasks.length>maxTasks)throw new Error("invalid state");
+  if(repair)rawTasks=rawTasks.slice(0,maxTasks);
   var seen={},idMap={},subjects=[];
-  raw.subjects.forEach(function(rs){
-    if(!rs||typeof rs!=="object"||Array.isArray(rs))throw new Error("invalid state");
+  rawSubjects.forEach(function(rs){
+    if(!rs||typeof rs!=="object"||Array.isArray(rs)){
+      if(repair)return;
+      throw new Error("invalid state");
+    }
     var name=cleanStr(rs.name,200).trim();
-    if(!name)throw new Error("invalid state");
+    if(!name){
+      if(!repair)throw new Error("invalid state");
+      name="Subject";
+    }
     var type=cleanStr(rs.type,60).trim()||"Zero-credit";
     var rawItems=rs.items===undefined?[]:rs.items;
-    if(!Array.isArray(rawItems)||rawItems.length>200)throw new Error("invalid state");
-    var items=rawItems.map(function(ri){
-      if(!ri||typeof ri!=="object"||Array.isArray(ri))throw new Error("invalid state");
+    if(!Array.isArray(rawItems)){
+      if(!repair)throw new Error("invalid state");
+      rawItems=[];
+    }
+    if(!repair&&rawItems.length>maxItems)throw new Error("invalid state");
+    if(repair)rawItems=rawItems.slice(0,maxItems);
+    var items=[];
+    rawItems.forEach(function(ri){
+      if(!ri||typeof ri!=="object"||Array.isArray(ri)){
+        if(repair)return;
+        throw new Error("invalid state");
+      }
       var kind=KNOWN_KINDS[ri.kind]?ri.kind:"custom";
       var allowed=kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
       var status=allowed.indexOf(ri.status)>=0?ri.status:"pending";
@@ -435,30 +483,37 @@ function sanitizeState(raw){
         }
         status=submitted?"done":(completed?"in-progress":(status==="done"?"pending":status));
       }
-      return {
+      items.push({
         id:cleanId(ri.id,seen),kind:kind,
         name:cleanStr(ri.name,200).trim()||"Item",
         status:status,
         completed:completed,completedAt:completedAt,
         submitted:submitted,submittedAt:submittedAt,
         due:cleanDate(ri.due),marks:cleanStr(ri.marks,50),notes:cleanStr(ri.notes,5000)
-      };
+      });
     });
     var id=cleanId(rs.id,seen);
     if(typeof rs.id==="string")idMap[rs.id]=id;
     subjects.push({id:id,name:name,type:type,items:items});
   });
-  var tasks=rawTasks.map(function(rt){
-    if(!rt||typeof rt!=="object"||Array.isArray(rt))throw new Error("invalid state");
+  var tasks=[];
+  rawTasks.forEach(function(rt){
+    if(!rt||typeof rt!=="object"||Array.isArray(rt)){
+      if(repair)return;
+      throw new Error("invalid state");
+    }
     var title=cleanStr(rt.title,300).trim();
-    if(!title)throw new Error("invalid state");
-    return {
+    if(!title){
+      if(!repair)throw new Error("invalid state");
+      title="Task";
+    }
+    tasks.push({
       id:cleanId(rt.id,seen),title:title,
       subjectId:(typeof rt.subjectId==="string"&&idMap[rt.subjectId])?idMap[rt.subjectId]:"",
       due:cleanDate(rt.due),
       priority:["low","medium","high"].indexOf(rt.priority)>=0?rt.priority:"medium",
       done:rt.done===true
-    };
+    });
   });
   var customTypes=Object.create(null);
   if(raw.customTypes&&typeof raw.customTypes==="object"&&!Array.isArray(raw.customTypes)){
@@ -473,6 +528,19 @@ function sanitizeState(raw){
     });
   }
   return {subjects:subjects,tasks:tasks,customTypes:customTypes};
+}
+/* For the user's own authenticated data only: never brick unlock on a
+   damaged record. Backup restore deliberately does NOT use this. */
+function sanitizeStateSafe(raw){
+  try{return sanitizeState(raw);}
+  catch(e){return sanitizeState(raw,true);}
+}
+/* Diagnostic code for error screens: error class name only, stripped to
+   a safe charset. Never the message, which could contain user data. */
+function errorCode(e){
+  var n=(e&&typeof e.name==="string")?e.name:"Error";
+  n=n.replace(/[^A-Za-z0-9_]/g,"").slice(0,40);
+  return n||"Error";
 }
 
 /* Two-stage submission logic (v1.2), pure functions so they are unit-tested.
@@ -584,12 +652,15 @@ var S=null;            /* decrypted state, memory only, wiped on lock */
 var masterKey=null;    /* PBKDF2 output, memory only, wiped on lock */
 var vaultMeta=null;    /* {salt, iter, verifier} for re-sealing on save */
 var unlocked=false;
+function storageGet(key){
+  try{return localStorage.getItem(key);}catch(e){return null;}
+}
 function readJson(key){
-  try{var raw=localStorage.getItem(key);return raw?JSON.parse(raw):null;}catch(e){return null;}
+  try{var raw=storageGet(key);return raw?JSON.parse(raw):null;}catch(e){return null;}
 }
 function wipeKey(key){
   try{
-    var raw=localStorage.getItem(key);
+    var raw=storageGet(key);
     if(raw)localStorage.setItem(key,b64Encode(randomBytes(Math.min(raw.length,65536))));
   }catch(e){}
   try{localStorage.removeItem(key);}catch(e){}
@@ -614,8 +685,19 @@ function adoptVault(vault,master,state){
 /* ---------- Brute-force throttle ---------- */
 function loadLock(){
   var l=readJson(KEY_LOCK);
-  if(!l||typeof l.fails!=="number"||typeof l.until!=="number")return {fails:0,until:0};
-  return {fails:Math.max(0,Math.floor(l.fails)),until:l.until};
+  if(!l||typeof l.fails!=="number"||typeof l.until!=="number"||
+     !isFinite(l.fails)||!isFinite(l.until))return {fails:0,until:0};
+  var fails=Math.min(10000,Math.max(0,Math.floor(l.fails)));
+  var until=l.until;
+  /* A lockout can legitimately last at most 5 minutes. A stored time
+     further out means the phone clock moved; clamp (and persist the
+     clamp) so the user is never locked out for hours/days. */
+  var cap=Date.now()+300000;
+  if(until>cap){
+    until=cap;
+    try{localStorage.setItem(KEY_LOCK,JSON.stringify({fails:fails,until:until}));}catch(e){}
+  }
+  return {fails:fails,until:until};
 }
 function lockRemainingMs(){return Math.max(0,loadLock().until-Date.now());}
 function recordFailedAttempt(){
@@ -629,7 +711,7 @@ function resetLock(){wipeKey(KEY_LOCK);}
 /* ---------- PIN ---------- */
 var pinMode="unlock",pinBuf="",pinFirst="",pinBusy=false,countdownTimer=null;
 function hasPinSet(){
-  if(localStorage.getItem(KEY_V2))return true;
+  if(storageGet(KEY_V2))return true;
   var v1=readJson(KEY_V1);
   return !!(v1&&v1.pin&&v1.pin.salt&&v1.pin.hash);
 }
@@ -711,7 +793,7 @@ function pinComplete(){
           pinShake("PINs did not match. Start again.");return;
         }
         var legacy=readJson(KEY_V1),initial;
-        try{initial=legacy?sanitizeState(legacy):seed();}catch(e){initial=seed();}
+        try{initial=legacy?sanitizeStateSafe(legacy):seed();}catch(e){initial=seed();}
         var made=makeVault(pin,initial,calibrateIterations());
         localStorage.setItem(KEY_V2,JSON.stringify(made.vault));
         wipeKey(KEY_V1);resetLock();
@@ -723,7 +805,7 @@ function pinComplete(){
           var opened=openVault(pin,vault);
           if(!opened){setKeypadEnabled(true);pinFailed();return;}
           resetLock();
-          adoptVault(vault,opened.master,sanitizeState(opened.state));
+          adoptVault(vault,opened.master,sanitizeStateSafe(opened.state));
           unlock();
         }else{
           /* Legacy v1.0: verify old hash, then migrate to encrypted vault. */
@@ -732,7 +814,7 @@ function pinComplete(){
           var expected=hexDecode(String(v1.pin.hash));
           var actual=hexDecode(legacyPinHashHex(pin,v1.pin.salt));
           if(!constTimeEq(expected,actual)){setKeypadEnabled(true);pinFailed();return;}
-          var state=sanitizeState(v1);
+          var state=sanitizeStateSafe(v1);
           var migrated=makeVault(pin,state,calibrateIterations());
           localStorage.setItem(KEY_V2,JSON.stringify(migrated.vault));
           wipeKey(KEY_V1);resetLock();
@@ -742,7 +824,7 @@ function pinComplete(){
       }
     }catch(e){
       pinBusy=false;setKeypadEnabled(true);
-      pinShake("Could not unlock. Data may be damaged.");
+      pinShake("Could not unlock. Your data was not changed. (code: "+errorCode(e)+")");
     }
   },40);
 }
@@ -753,8 +835,11 @@ function unlock(){
   go("dashboard");resetInactivityTimer();
 }
 function lockNow(){
-  if(!unlocked&&pinMode!=="unlock")return;
-  unlocked=false;pinBusy=false;
+  /* Always clear any partially entered PIN (including mid-setup), so
+     backgrounding the app never leaves PIN digits on screen. */
+  pinBuf="";pinFirst="";pinBusy=false;
+  if(!unlocked){closeModal();setupPinScreen();return;}
+  unlocked=false;
   if(masterKey){masterKey.fill(0);masterKey=null;}
   S=null;vaultMeta=null;
   closeModal();
@@ -777,7 +862,7 @@ function resetInactivityTimer(){
 }
 document.addEventListener("pointerdown",function(){if(unlocked)resetInactivityTimer();});
 document.addEventListener("visibilitychange",function(){
-  if(document.hidden&&unlocked)lockNow();
+  if(document.hidden)lockNow();
 });
 function verifyCurrentPin(pin){
   if(!masterKey||!vaultMeta||!/^\d{8}$/.test(pin))return false;
@@ -855,11 +940,20 @@ function render(){
   if(!unlocked||!S)return;
   var v=document.getElementById("view"),fab=document.getElementById("fab");
   fab.classList.toggle("hidden",tab==="settings");
-  if(tab==="dashboard")renderDashboard(v);
-  else if(tab==="subjects")renderSubjects(v);
-  else if(tab==="subject")renderSubjectDetail(v);
-  else if(tab==="tasks")renderTasks(v);
-  else if(tab==="settings")renderSettings(v);
+  try{
+    if(tab==="dashboard")renderDashboard(v);
+    else if(tab==="subjects")renderSubjects(v);
+    else if(tab==="subject")renderSubjectDetail(v);
+    else if(tab==="tasks")renderTasks(v);
+    else if(tab==="settings")renderSettings(v);
+  }catch(e){
+    /* Never blank the app on a render error: recoverable screen, no
+       data/PIN/state in the message, data itself untouched. */
+    v.innerHTML='<div class="danger"><h3>Something went wrong showing this screen</h3>'
+      +'<p>Your data is saved and was not changed. (code: '+esc(errorCode(e))+')</p></div>'
+      +'<button class="btn" onclick="go(\'dashboard\')">Try again</button><div style="height:10px"></div>'
+      +'<button class="btn ghost" onclick="lockNow()">Lock app</button>';
+  }
   window.scrollTo(0,0);
 }
 function setTitle(t,sub){document.getElementById("pageTitle").textContent=t;document.getElementById("pageSub").textContent=sub||"";}
@@ -1095,7 +1189,7 @@ function renderSettings(v){
     +'<div class="card"><h3>💾 Backup</h3><p class="muted">Backups are encrypted with your PIN — anyone with the backup text still needs the PIN to read it. Keep both safe; a lost PIN means a lost backup too.</p>'
     +'<button class="btn ghost" onclick="openExport()">Copy encrypted backup</button><div style="height:10px"></div>'
     +'<button class="btn ghost" onclick="openImport()">Restore from backup</button></div>'
-    +'<div class="card"><h3>About</h3><p class="muted">Submission Tracker v1.2<br>All data is stored encrypted, only on this phone. No internet needed, no permissions.</p></div>'
+    +'<div class="card"><h3>About</h3><p class="muted">Submission Tracker v1.2.1<br>All data is stored encrypted, only on this phone. No internet needed, no permissions.</p></div>'
     +'<button class="btn red" onclick="openErase()">Erase all data</button>';
 }
 function openExport(){
@@ -1378,8 +1472,16 @@ window.__back=function(){
 };
 
 /* ---------- Init ---------- */
-buildKeypad();
-setupPinScreen();
+try{
+  buildKeypad();
+  setupPinScreen();
+  window.__booted=true;
+  if(window.__bootTimer)clearTimeout(window.__bootTimer);
+}catch(e){
+  var bootMsg=document.getElementById("pinMsg");
+  if(bootMsg){bootMsg.className="";
+    bootMsg.textContent="The app could not start. Your data and PIN are not changed. (code: "+errorCode(e)+")";}
+}
 </script>
 </body>
 </html>
