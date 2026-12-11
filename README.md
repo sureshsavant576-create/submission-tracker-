@@ -6,8 +6,33 @@ All data is stored on-device only; the app requests no permissions
 and needs no internet.
 
 - Package: `com.suresh.submissiontracker`
-- Version: 1.2.1 (versionCode 4)
+- Version: 1.3 (versionCode 5)
 - minSdk 26 (Android 8.0+), targetSdk 34
+
+## Frontend overhaul (v1.3)
+
+UI/UX refresh borrowing proven patterns from Todoist/TickTick (clean
+task lists, priority colours, filter chips with counts), Loop Habit
+Tracker/Streaks (progress ring, big satisfying check states) and
+Material 3 (bottom navigation with active pill, FAB, cards, chips,
+bottom-sheet dialogs):
+
+- Light and dark themes following the phone's system setting
+  (`prefers-color-scheme`), including matching status/navigation
+  bar colours; consistent colour/spacing/typography system.
+- Dashboard: gradient progress-ring hero, icon stat cards,
+  need-to-submit / overdue / due-soon sections with relative due
+  labels (Today / Tomorrow / n days overdue).
+- Subjects grouped by type with avatar initials, progress bars and
+  chips; subject detail uses item cards, big two-stage buttons with
+  dates/hints, and a Pending/Attended/Missed segmented control for
+  module tests.
+- Tasks: filter chips with counts, round checkboxes, priority dots.
+- Polished PIN lock screen (logo, dots, large keypad, lockout
+  countdown), toasts for actions, empty states, 48dp+ tap targets,
+  aria labels/pressed states, focus rings, reduced-motion support.
+- Still fully offline: system fonts and inline SVG icons only, no
+  external assets; CSP unchanged. No data-model or security changes.
 
 ## Two-stage submissions (v1.2)
 
@@ -52,7 +77,7 @@ blank-screen / cannot-unlock path found, without changing data or PIN:
   retry once then offer a manual retry, and a missing/disabled
   Android System WebView shows an explanation instead of crashing.
 
-## Security model (v1.1, re-checked in v1.2 and v1.2.1)
+## Security model (v1.1, re-checked in v1.2, v1.2.1 and v1.3)
 
 The 8-digit PIN is not just a UI gate — it is the encryption key.
 

@@ -264,6 +264,43 @@ function enterPin(app, pin) {
   assert.strictEqual(app.pinFirst, "", "first PIN entry forgotten on background");
   console.log("  ok - backgrounding clears partial PIN entry");
 
+  /* --- v1.3 UI: every screen renders, new controls work, names escaped --- */
+  storage = new Map();
+  app = boot(storage);
+  app.S = app.sanitizeState({ subjects: [
+      { id: "evil", name: "<script>alert(1)</script>", type: "Theory", items: [
+        { id: "m1", kind: "module", name: "Module Test 1", status: "pending", due: app.todayStr(), marks: "", notes: "" },
+        { id: "a1", kind: "aba", name: 'ABA "x"', status: "pending", due: "", marks: "", notes: "" }] }],
+    tasks: [{ id: "t1", title: "<b>Task</b>", subjectId: "evil", due: app.todayStr(), priority: "high", done: false }],
+    customTypes: {} });
+  app.unlocked = true;
+  for (const tabName of ["dashboard", "subjects", "tasks", "settings"]) {
+    app.go(tabName);
+    const html = app.document.getElementById("view").innerHTML;
+    assert(html.length > 100, tabName + " renders");
+    assert(!html.includes("<script>alert"), tabName + " escapes subject name");
+    assert(!html.includes("<b>Task</b>"), tabName + " escapes task title");
+  }
+  assert(app.document.getElementById("view").innerHTML.includes("v1.3"),
+    "settings shows v1.3");
+  app.openSubject("evil");
+  let uiHtml = app.document.getElementById("view").innerHTML;
+  assert(uiHtml.includes('aria-label="Module test status"'), "module segmented control rendered");
+  assert(uiHtml.includes("sel-pending"), "pending segment selected");
+  assert(uiHtml.includes("Tap when finished"), "stage hint rendered");
+  app.setModuleStatus("m1", "attended");
+  assert.strictEqual(app.S.subjects[0].items[0].status, "attended");
+  assert(app.document.getElementById("toastRoot").innerHTML.includes("Attended"),
+    "toast confirms module status");
+  app.setModuleStatus("m1", "bogus");
+  assert.strictEqual(app.S.subjects[0].items[0].status, "attended",
+    "bogus module status ignored");
+  app.go("tasks");
+  uiHtml = app.document.getElementById("view").innerHTML;
+  assert(uiHtml.includes("Today"), "task due label shows Today");
+  assert(uiHtml.includes("pdot high"), "priority dot rendered");
+  console.log("  ok - v1.3 UI screens render, controls work, names escaped");
+
   console.log("\nAll app-flow tests passed.");
   process.exit(0); /* app inactivity/countdown timers would keep Node alive */
 })().catch((e) => { console.error(e); process.exit(1); });

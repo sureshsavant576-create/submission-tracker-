@@ -2,6 +2,7 @@ package com.suresh.submissiontracker;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.net.http.SslError;
@@ -54,8 +55,8 @@ public class MainActivity extends Activity {
                     + "Please update or enable \"Android System WebView\" "
                     + "(and Chrome, if present) in the Play Store / Settings, "
                     + "then open the app again. Your data and PIN are not changed.");
-            msg.setTextColor(Color.WHITE);
-            msg.setBackgroundColor(Color.parseColor("#0f1220"));
+            msg.setTextColor(Color.parseColor(isNightMode() ? "#f2f3fa" : "#171a26"));
+            msg.setBackgroundColor(Color.parseColor(isNightMode() ? "#10131f" : "#f5f6fa"));
             msg.setGravity(Gravity.CENTER);
             int pad = (int) (24 * getResources().getDisplayMetrics().density);
             msg.setPadding(pad, pad, pad, pad);
@@ -63,6 +64,7 @@ public class MainActivity extends Activity {
             return;
         }
         setContentView(webView);
+        applyThemeColors();
 
         // Always start on the PIN screen. No WebView state is saved or
         // restored, so a recreated activity cannot resurrect unlocked
@@ -83,7 +85,8 @@ public class MainActivity extends Activity {
         webView.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT));
-        webView.setBackgroundColor(Color.parseColor("#0f1220"));
+        webView.setBackgroundColor(
+                Color.parseColor(isNightMode() ? "#10131f" : "#f5f6fa"));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             webView.setImportantForAutofill(
                     View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
@@ -213,6 +216,40 @@ public class MainActivity extends Activity {
             }
         });
         return true;
+    }
+
+    private boolean isNightMode() {
+        int mode = getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK;
+        return mode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Match status/navigation bars and the WebView backdrop to the
+        page theme (light/dark follows the system setting). */
+    private void applyThemeColors() {
+        boolean night = isNightMode();
+        int bg = Color.parseColor(night ? "#10131f" : "#f5f6fa");
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(
+                Color.parseColor(night ? "#16192a" : "#ffffff"));
+        int flags = getWindow().getDecorView().getSystemUiVisibility();
+        if (night) {
+            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        } else {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+        if (webView != null) webView.setBackgroundColor(bg);
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // uiMode is in configChanges: the page re-themes itself via
+        // prefers-color-scheme; just recolour the native chrome.
+        applyThemeColors();
     }
 
     @Override
