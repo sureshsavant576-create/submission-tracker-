@@ -1,0 +1,12 @@
+# Signing keys — NEVER commit these
+private/
+*.keystore
+keystore.properties
+
+# Local build tooling and outputs
+tooling/
+build/
+*.apk
+
+# Generated launcher icons (see tools/generate-icons.py)
+app/src/main/res/mipmap-*/ic_launcher.png

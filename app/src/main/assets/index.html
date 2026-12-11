@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Submission Tracker</title>
+<style>
+:root{--bg:#0f1220;--card:#1a1e33;--card2:#232842;--text:#f2f3fa;--muted:#9aa1c0;--accent:#6c7bff;--accent2:#8b5cf6;--green:#34d399;--amber:#fbbf24;--red:#f87171;--border:#2c3257;--radius:16px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);padding-bottom:84px}
+button{font-family:inherit;cursor:pointer;border:none}
+input,select,textarea{font-family:inherit;font-size:16px;background:var(--card2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:11px 12px;width:100%}
+label{font-size:13px;color:var(--muted);display:block;margin:14px 0 6px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:22px 0 10px}h3{font-size:15px;margin:0}
+.muted{color:var(--muted);font-size:13px}
+header{position:sticky;top:0;background:rgba(15,18,32,.92);backdrop-filter:blur(8px);padding:16px 18px 10px;z-index:5;display:flex;justify-content:space-between;align-items:center}
+main{padding:6px 16px 20px;max-width:640px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:12px}.grow{flex:1;min-width:0}
+.bar{height:8px;background:var(--card2);border-radius:99px;overflow:hidden;margin-top:8px}
+.bar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:99px;transition:width .3s}
+.chip{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;background:var(--card2);color:var(--muted)}
+.chip.done,.chip.attended{background:rgba(52,211,153,.16);color:var(--green)}
+.chip.in-progress{background:rgba(251,191,36,.16);color:var(--amber)}
+.chip.missed{background:rgba(248,113,113,.16);color:var(--red)}
+.chip.high{background:rgba(248,113,113,.16);color:var(--red)}
+.chip.medium{background:rgba(251,191,36,.16);color:var(--amber)}
+.chip.low{background:rgba(52,211,153,.16);color:var(--green)}
+.warn{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.45);color:#fde68a;border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;font-size:14px}
+.danger{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.45);color:#fecaca;border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;font-size:14px}
+.btn{background:linear-gradient(90deg,var(--accent),var(--accent2));color:#fff;font-weight:700;padding:13px 18px;border-radius:12px;font-size:15px;width:100%}
+.btn.ghost{background:var(--card2);color:var(--text)}
+.btn.red{background:rgba(248,113,113,.18);color:var(--red)}
+.btn.small{width:auto;padding:8px 14px;font-size:14px}
+.iconbtn{background:var(--card2);color:var(--text);width:40px;height:40px;border-radius:12px;font-size:18px}
+nav{position:fixed;bottom:0;left:0;right:0;background:rgba(20,23,42,.97);border-top:1px solid var(--border);display:flex;z-index:6;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;color:var(--muted);padding:10px 0 12px;font-size:12px;font-weight:600}
+nav button .ic{display:block;font-size:21px;margin-bottom:2px}
+nav button.active{color:var(--accent)}
+.fab{position:fixed;right:18px;bottom:96px;width:58px;height:58px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:30px;box-shadow:0 8px 24px rgba(108,123,255,.45);z-index:6}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px}
+.filters button{background:var(--card2);color:var(--muted);padding:8px 16px;border-radius:99px;font-weight:600;font-size:14px;white-space:nowrap}
+.filters button.active{background:var(--accent);color:#fff}
+.item{display:flex;gap:12px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--border)}
+.item:last-child{border-bottom:none}
+.check{width:26px;height:26px;border-radius:8px;border:2px solid var(--border);background:var(--card2);color:#fff;font-size:15px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.check.on{background:var(--green);border-color:var(--green)}
+.modalwrap{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:20;display:flex;align-items:flex-end}
+.modal{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow-y:auto}
+.modal .actions{display:flex;gap:10px;margin-top:20px}
+.checkrow{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:15px}
+.checkrow input{width:20px;height:20px;accent-color:var(--accent)}
+.ringwrap{display:flex;align-items:center;gap:18px}
+.ring{position:relative;width:104px;height:104px;flex-shrink:0}
+.ring svg{transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800}
+.statgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:13px;text-align:center}
+.stat b{font-size:21px;display:block}.stat span{font-size:12px;color:var(--muted)}
+.empty{text-align:center;color:var(--muted);padding:34px 10px;font-size:15px}
+.overdue{color:var(--red);font-weight:700}
+#pinScreen{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+#pinScreen .logo{font-size:52px;margin-bottom:8px}
+.dots{display:flex;gap:12px;margin:26px 0 8px}
+.dots span{width:15px;height:15px;border-radius:50%;border:2px solid var(--muted)}
+.dots span.filled{background:var(--accent);border-color:var(--accent)}
+#pinMsg{min-height:22px;color:var(--red);font-size:14px;text-align:center}
+#pinMsg.ok{color:var(--muted)}
+.keypad{display:grid;grid-template-columns:repeat(3,76px);gap:14px;margin-top:16px}
+.keypad button{height:76px;border-radius:50%;background:var(--card);color:var(--text);font-size:27px;font-weight:600;border:1px solid var(--border)}
+.keypad button:active{background:var(--card2)}
+.keypad button.blank{background:none;border:none}
+.keypad button:disabled{opacity:.35}
+.shake{animation:shake .4s}@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<div id="pinScreen">
+  <div class="logo">🎓</div>
+  <h1>Submission Tracker</h1>
+  <p class="muted" id="pinTitle">Enter your 8-digit PIN</p>
+  <div class="dots" id="pinDots"></div>
+  <div id="pinMsg" class="ok"></div>
+  <div class="keypad" id="keypad"></div>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <div><h1 id="pageTitle">Dashboard</h1><div class="muted" id="pageSub"></div></div>
+    <button class="iconbtn" onclick="lockNow()" title="Lock">🔒</button>
+  </header>
+  <main id="view"></main>
+  <button class="fab hidden" id="fab" onclick="fabAction()">+</button>
+  <nav id="bottomNav">
+    <button data-tab="dashboard" onclick="go('dashboard')"><span class="ic">🏠</span>Home</button>
+    <button data-tab="subjects" onclick="go('subjects')"><span class="ic">📚</span>Subjects</button>
+    <button data-tab="tasks" onclick="go('tasks')"><span class="ic">✅</span>Tasks</button>
+    <button data-tab="settings" onclick="go('settings')"><span class="ic">⚙️</span>Settings</button>
+  </nav>
+</div>
+
+<div id="modalRoot"></div>
+
+<script>
+"use strict";
+/* === SECURITY CORE START (pure functions, unit-tested in Node; no DOM) ===
+   Construction (v1.1):
+   - Key derivation: PBKDF2-HMAC-SHA256, 128-bit random salt, iteration count
+     calibrated on-device (~0.8s), clamped to 100k..600k.
+   - Encryption: ChaCha20 (RFC 8439, 96-bit random nonce per save) with
+     encrypt-then-MAC: HMAC-SHA256 over context||nonce||ciphertext.
+     Encryption / MAC / verifier keys are separated via HMAC labels.
+   - Pure JS because crypto.subtle is not guaranteed on file:///android_asset
+     in WebView. Algorithms are standard; see tests/security.test.js.
+*/
+function utf8Encode(str){
+  if(typeof TextEncoder!=="undefined")return new TextEncoder().encode(str);
+  var s=unescape(encodeURIComponent(str)),out=new Uint8Array(s.length);
+  for(var i=0;i<s.length;i++)out[i]=s.charCodeAt(i);
+  return out;
+}
+function utf8Decode(bytes){
+  if(typeof TextDecoder!=="undefined")return new TextDecoder("utf-8",{fatal:true}).decode(bytes);
+  var s="";for(var i=0;i<bytes.length;i++)s+=String.fromCharCode(bytes[i]);
+  return decodeURIComponent(escape(s));
+}
+function b64Encode(bytes){
+  var s="";
+  for(var i=0;i<bytes.length;i+=0x8000)s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+  return btoa(s);
+}
+function b64Decode(str){
+  if(typeof str!=="string"||str.length%4!==0||!/^[A-Za-z0-9+/]*={0,2}$/.test(str))throw new Error("bad base64");
+  var s=atob(str),out=new Uint8Array(s.length);
+  for(var i=0;i<s.length;i++)out[i]=s.charCodeAt(i);
+  return out;
+}
+function hexEncode(bytes){
+  var s="";for(var i=0;i<bytes.length;i++)s+=(bytes[i]<16?"0":"")+bytes[i].toString(16);return s;
+}
+function hexDecode(str){
+  if(typeof str!=="string"||str.length%2!==0||!/^[0-9a-fA-F]*$/.test(str))throw new Error("bad hex");
+  var out=new Uint8Array(str.length/2);
+  for(var i=0;i<out.length;i++)out[i]=parseInt(str.substr(i*2,2),16);
+  return out;
+}
+function randomBytes(n){
+  var out=new Uint8Array(n);
+  if(typeof crypto==="undefined"||!crypto.getRandomValues)throw new Error("secure random unavailable");
+  crypto.getRandomValues(out);
+  return out;
+}
+function constTimeEq(a,b){
+  if(a.length!==b.length)return false;
+  var diff=0;for(var i=0;i<a.length;i++)diff|=a[i]^b[i];
+  return diff===0;
+}
+function concatBytes(){
+  var total=0,i;for(i=0;i<arguments.length;i++)total+=arguments[i].length;
+  var out=new Uint8Array(total),off=0;
+  for(i=0;i<arguments.length;i++){out.set(arguments[i],off);off+=arguments[i].length;}
+  return out;
+}
+
+/* SHA-256 (FIPS 180-4) over bytes, optional pre-compressed prefix state. */
+var SHA256_K=new Uint32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function sha256Init(){
+  return new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+}
+function sha256Compress(h,block,off){
+  var w=new Uint32Array(64),i,t;
+  for(i=0;i<16;i++){t=off+i*4;w[i]=((block[t]<<24)|(block[t+1]<<16)|(block[t+2]<<8)|block[t+3])>>>0;}
+  for(i=16;i<64;i++){
+    var x=w[i-15],y=w[i-2];
+    var s0=(((x>>>7)|(x<<25))^((x>>>18)|(x<<14))^(x>>>3))>>>0;
+    var s1=(((y>>>17)|(y<<15))^((y>>>19)|(y<<13))^(y>>>10))>>>0;
+    w[i]=(w[i-16]+s0+w[i-7]+s1)>>>0;
+  }
+  var a=h[0],b=h[1],c=h[2],d=h[3],e=h[4],f=h[5],g=h[6],hh=h[7];
+  for(i=0;i<64;i++){
+    var S1=(((e>>>6)|(e<<26))^((e>>>11)|(e<<21))^((e>>>25)|(e<<7)))>>>0;
+    var ch=((e&f)^(~e&g))>>>0;
+    var t1=(hh+S1+ch+SHA256_K[i]+w[i])>>>0;
+    var S0=(((a>>>2)|(a<<30))^((a>>>13)|(a<<19))^((a>>>22)|(a<<10)))>>>0;
+    var maj=((a&b)^(a&c)^(b&c))>>>0;
+    var t2=(S0+maj)>>>0;
+    hh=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+  }
+  h[0]=(h[0]+a)>>>0;h[1]=(h[1]+b)>>>0;h[2]=(h[2]+c)>>>0;h[3]=(h[3]+d)>>>0;
+  h[4]=(h[4]+e)>>>0;h[5]=(h[5]+f)>>>0;h[6]=(h[6]+g)>>>0;h[7]=(h[7]+hh)>>>0;
+}
+function sha256Bytes(msg,initH,prefixLen){
+  var h=initH?new Uint32Array(initH):sha256Init();
+  var total=(prefixLen||0)+msg.length;
+  var off=0;
+  while(off+64<=msg.length){sha256Compress(h,msg,off);off+=64;}
+  var rem=msg.subarray(off);
+  var padLen=(rem.length<56)?(56-rem.length):(120-rem.length);
+  var tail=new Uint8Array(rem.length+padLen+8);
+  tail.set(rem);tail[rem.length]=0x80;
+  var bitLenHi=Math.floor(total/0x20000000),bitLenLo=(total<<3)>>>0;
+  var p=tail.length-8;
+  tail[p]=(bitLenHi>>>24)&255;tail[p+1]=(bitLenHi>>>16)&255;tail[p+2]=(bitLenHi>>>8)&255;tail[p+3]=bitLenHi&255;
+  tail[p+4]=(bitLenLo>>>24)&255;tail[p+5]=(bitLenLo>>>16)&255;tail[p+6]=(bitLenLo>>>8)&255;tail[p+7]=bitLenLo&255;
+  for(off=0;off<tail.length;off+=64)sha256Compress(h,tail,off);
+  var out=new Uint8Array(32);
+  for(var i=0;i<8;i++){out[i*4]=(h[i]>>>24)&255;out[i*4+1]=(h[i]>>>16)&255;out[i*4+2]=(h[i]>>>8)&255;out[i*4+3]=h[i]&255;}
+  return out;
+}
+function hmacContext(key){
+  if(key.length>64)key=sha256Bytes(key);
+  var ipad=new Uint8Array(64),opad=new Uint8Array(64),i;
+  for(i=0;i<64;i++){var kb=i<key.length?key[i]:0;ipad[i]=kb^0x36;opad[i]=kb^0x5c;}
+  var inner=sha256Init();sha256Compress(inner,ipad,0);
+  var outer=sha256Init();sha256Compress(outer,opad,0);
+  return {inner:inner,outer:outer};
+}
+function hmacWith(ctx,msg){
+  var innerHash=sha256Bytes(msg,ctx.inner,64);
+  return sha256Bytes(innerHash,ctx.outer,64);
+}
+function hmacSha256(key,msg){return hmacWith(hmacContext(key),msg);}
+function pbkdf2Sha256(password,salt,iterations,dkLen){
+  var ctx=hmacContext(password);
+  var out=new Uint8Array(dkLen),blocks=Math.ceil(dkLen/32);
+  for(var block=1;block<=blocks;block++){
+    var first=concatBytes(salt,new Uint8Array([(block>>>24)&255,(block>>>16)&255,(block>>>8)&255,block&255]));
+    var u=hmacWith(ctx,first),t=new Uint8Array(u);
+    for(var i=1;i<iterations;i++){
+      u=hmacWith(ctx,u);
+      for(var j=0;j<32;j++)t[j]^=u[j];
+    }
+    out.set(t.subarray(0,Math.min(32,dkLen-(block-1)*32)),(block-1)*32);
+  }
+  return out;
+}
+
+/* ChaCha20 (RFC 8439), 256-bit key, 96-bit nonce. */
+function chacha20(key,nonce,initialCounter,data){
+  function rotl(v,n){return ((v<<n)|(v>>>(32-n)))>>>0;}
+  function qr(s,a,b,c,d){
+    s[a]=(s[a]+s[b])>>>0;s[d]=rotl(s[d]^s[a],16);
+    s[c]=(s[c]+s[d])>>>0;s[b]=rotl(s[b]^s[c],12);
+    s[a]=(s[a]+s[b])>>>0;s[d]=rotl(s[d]^s[a],8);
+    s[c]=(s[c]+s[d])>>>0;s[b]=rotl(s[b]^s[c],7);
+  }
+  function word(bytes,off){return (bytes[off]|(bytes[off+1]<<8)|(bytes[off+2]<<16)|(bytes[off+3]<<24))>>>0;}
+  var out=new Uint8Array(data.length),counter=initialCounter>>>0;
+  for(var off=0;off<data.length;off+=64){
+    var st=new Uint32Array(16);
+    st[0]=0x61707865;st[1]=0x3320646e;st[2]=0x79622d32;st[3]=0x6b206574;
+    for(var i=0;i<8;i++)st[4+i]=word(key,i*4);
+    st[12]=counter;counter=(counter+1)>>>0;
+    st[13]=word(nonce,0);st[14]=word(nonce,4);st[15]=word(nonce,8);
+    var work=new Uint32Array(st);
+    for(var round=0;round<10;round++){
+      qr(work,0,4,8,12);qr(work,1,5,9,13);qr(work,2,6,10,14);qr(work,3,7,11,15);
+      qr(work,0,5,10,15);qr(work,1,6,11,12);qr(work,2,7,8,13);qr(work,3,4,9,14);
+    }
+    for(var j=0;j<64&&off+j<data.length;j++){
+      var ks=((work[j>>2]+st[j>>2])>>>0);
+      out[off+j]=data[off+j]^((ks>>>((j&3)*8))&255);
+    }
+  }
+  return out;
+}
+
+/* Vault / backup sealing. master = PBKDF2(pin, salt, iter, 32). */
+function deriveMaster(pin,salt,iterations){return pbkdf2Sha256(utf8Encode(pin),salt,iterations,32);}
+function subKey(master,label){return hmacSha256(master,utf8Encode("submission-tracker/"+label+"/v2"));}
+function sealState(master,context,saltB64,iterations,stateObj){
+  var nonce=randomBytes(12);
+  var plaintext=utf8Encode(JSON.stringify(stateObj));
+  var ciphertext=chacha20(subKey(master,"enc"),nonce,0,plaintext);
+  var aad=utf8Encode("submission-tracker/"+context+"/v2|"+saltB64+"|"+iterations);
+  var tag=hmacSha256(subKey(master,"mac"),concatBytes(aad,nonce,ciphertext));
+  return {nonce:b64Encode(nonce),data:b64Encode(ciphertext),tag:hexEncode(tag)};
+}
+function unsealState(master,context,saltB64,iterations,sealed){
+  var nonce=b64Decode(sealed.nonce),ciphertext=b64Decode(sealed.data),tag=hexDecode(sealed.tag);
+  if(nonce.length!==12||tag.length!==32||ciphertext.length>6000000)throw new Error("bad sealed data");
+  var aad=utf8Encode("submission-tracker/"+context+"/v2|"+saltB64+"|"+iterations);
+  var expected=hmacSha256(subKey(master,"mac"),concatBytes(aad,nonce,ciphertext));
+  if(!constTimeEq(expected,tag))return null; /* wrong PIN or tampered */
+  var plaintext=chacha20(subKey(master,"enc"),nonce,0,ciphertext);
+  return JSON.parse(utf8Decode(plaintext));
+}
+function validKdf(kdf){
+  return !!kdf&&typeof kdf.salt==="string"&&Number.isInteger(kdf.iter)&&kdf.iter>=10000&&kdf.iter<=2000000;
+}
+function makeVault(pin,stateObj,iterations){
+  var salt=randomBytes(16),saltB64=b64Encode(salt);
+  var master=deriveMaster(pin,salt,iterations);
+  var sealed=sealState(master,"vault",saltB64,iterations,stateObj);
+  return {
+    vault:{v:2,kdf:{salt:saltB64,iter:iterations},
+      verifier:hexEncode(subKey(master,"verify")),
+      nonce:sealed.nonce,data:sealed.data,tag:sealed.tag},
+    master:master
+  };
+}
+function openVault(pin,vault){
+  if(!vault||vault.v!==2||!validKdf(vault.kdf)||typeof vault.verifier!=="string")throw new Error("bad vault");
+  var salt=b64Decode(vault.kdf.salt);
+  if(salt.length!==16)throw new Error("bad vault");
+  var master=deriveMaster(pin,salt,vault.kdf.iter);
+  var verifier;
+  try{verifier=hexDecode(vault.verifier);}catch(e){throw new Error("bad vault");}
+  if(!constTimeEq(subKey(master,"verify"),verifier))return null; /* wrong PIN */
+  var state=unsealState(master,"vault",vault.kdf.salt,vault.kdf.iter,vault);
+  if(state===null)throw new Error("vault tampered or corrupt");
+  return {state:state,master:master};
+}
+function makeBackup(pin,stateObj,iterations){
+  var salt=randomBytes(16),saltB64=b64Encode(salt);
+  var master=deriveMaster(pin,salt,iterations);
+  var sealed=sealState(master,"backup",saltB64,iterations,stateObj);
+  master.fill(0);
+  return {format:"submission-tracker-backup",v:2,kdf:{salt:saltB64,iter:iterations},
+    nonce:sealed.nonce,data:sealed.data,tag:sealed.tag};
+}
+function openBackup(pin,backup){
+  if(!backup||backup.format!=="submission-tracker-backup"||backup.v!==2||!validKdf(backup.kdf))
+    throw new Error("bad backup");
+  var salt=b64Decode(backup.kdf.salt);
+  if(salt.length!==16)throw new Error("bad backup");
+  var master=deriveMaster(pin,salt,backup.kdf.iter);
+  var state=unsealState(master,"backup",backup.kdf.salt,backup.kdf.iter,backup);
+  master.fill(0);
+  return state; /* null = wrong PIN or tampered */
+}
+function calibrateIterations(){
+  var t0=Date.now();
+  pbkdf2Sha256(utf8Encode("calibration"),new Uint8Array(16),3000,32);
+  var elapsed=Math.max(1,Date.now()-t0);
+  var iter=Math.round(3000*800/elapsed/1000)*1000; /* target ~0.8s */
+  return Math.min(600000,Math.max(100000,iter));
+}
+function legacyPinHashHex(pin,salt){
+  return hexEncode(sha256Bytes(utf8Encode(String(salt)+":"+pin)));
+}
+/* Brute-force throttle: first 4 wrong tries free, then 30s doubling to 5min cap. */
+function throttleDelayMs(fails){
+  if(fails<5)return 0;
+  return Math.min(30000*Math.pow(2,fails-5),300000);
+}
+function esc(s){
+  return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function uid(){
+  return hexEncode(randomBytes(9));
+}
+
+/* Strict state validation: used for decrypted data, legacy migration and
+   backup restore. Rebuilds the object field-by-field (whitelist), so a
+   crafted backup cannot inject ids/statuses/types that break out of HTML,
+   pollute prototypes, or smuggle a PIN. Unknown fields are dropped. */
+/* Null-prototype maps: KNOWN_TEMPLATES["__proto__"] must not be truthy. */
+var KNOWN_KINDS=Object.assign(Object.create(null),
+  {aba:1,coursera:1,module:1,project:1,record:1,report:1,custom:1});
+var KNOWN_TEMPLATES=Object.assign(Object.create(null),
+  {aba:1,coursera:1,module:1,project:1,record:1,report:1});
+function cleanStr(v,max){
+  if(typeof v!=="string")return "";
+  return v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").slice(0,max);
+}
+function cleanId(v,seen){
+  if(typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v)&&!seen[v]){seen[v]=1;return v;}
+  var id=uid();seen[id]=1;return id;
+}
+function cleanDate(v){
+  if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return "";
+  var p=v.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);
+  if(d.getFullYear()!==+p[0]||d.getMonth()!==+p[1]-1||d.getDate()!==+p[2])return "";
+  return v;
+}
+function sanitizeState(raw){
+  if(!raw||typeof raw!=="object"||Array.isArray(raw))throw new Error("invalid state");
+  if(!Array.isArray(raw.subjects)||raw.subjects.length>200)throw new Error("invalid state");
+  var rawTasks=raw.tasks===undefined?[]:raw.tasks;
+  if(!Array.isArray(rawTasks)||rawTasks.length>1000)throw new Error("invalid state");
+  var seen={},idMap={},subjects=[];
+  raw.subjects.forEach(function(rs){
+    if(!rs||typeof rs!=="object"||Array.isArray(rs))throw new Error("invalid state");
+    var name=cleanStr(rs.name,200).trim();
+    if(!name)throw new Error("invalid state");
+    var type=cleanStr(rs.type,60).trim()||"Zero-credit";
+    var rawItems=rs.items===undefined?[]:rs.items;
+    if(!Array.isArray(rawItems)||rawItems.length>200)throw new Error("invalid state");
+    var items=rawItems.map(function(ri){
+      if(!ri||typeof ri!=="object"||Array.isArray(ri))throw new Error("invalid state");
+      var kind=KNOWN_KINDS[ri.kind]?ri.kind:"custom";
+      var allowed=kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
+      return {
+        id:cleanId(ri.id,seen),kind:kind,
+        name:cleanStr(ri.name,200).trim()||"Item",
+        status:allowed.indexOf(ri.status)>=0?ri.status:"pending",
+        due:cleanDate(ri.due),marks:cleanStr(ri.marks,50),notes:cleanStr(ri.notes,5000)
+      };
+    });
+    var id=cleanId(rs.id,seen);
+    if(typeof rs.id==="string")idMap[rs.id]=id;
+    subjects.push({id:id,name:name,type:type,items:items});
+  });
+  var tasks=rawTasks.map(function(rt){
+    if(!rt||typeof rt!=="object"||Array.isArray(rt))throw new Error("invalid state");
+    var title=cleanStr(rt.title,300).trim();
+    if(!title)throw new Error("invalid state");
+    return {
+      id:cleanId(rt.id,seen),title:title,
+      subjectId:(typeof rt.subjectId==="string"&&idMap[rt.subjectId])?idMap[rt.subjectId]:"",
+      due:cleanDate(rt.due),
+      priority:["low","medium","high"].indexOf(rt.priority)>=0?rt.priority:"medium",
+      done:rt.done===true
+    };
+  });
+  var customTypes=Object.create(null);
+  if(raw.customTypes&&typeof raw.customTypes==="object"&&!Array.isArray(raw.customTypes)){
+    Object.keys(raw.customTypes).slice(0,50).forEach(function(k){
+      var typeName=cleanStr(k,60).trim();
+      if(!typeName||typeName==="__proto__"||typeName==="constructor"||typeName==="prototype")return;
+      var list=raw.customTypes[k];
+      if(!Array.isArray(list))return;
+      var templates=[];
+      list.forEach(function(t){if(KNOWN_TEMPLATES[t]&&templates.indexOf(t)<0)templates.push(t);});
+      customTypes[typeName]=templates;
+    });
+  }
+  return {subjects:subjects,tasks:tasks,customTypes:customTypes};
+}
+/* === SECURITY CORE END === */
+
+/* ---------- Data / templates ---------- */
+var KEY_V2="submissionTracker.v2";   /* encrypted vault */
+var KEY_V1="submissionTracker.v1";   /* legacy plaintext (migrated, then wiped) */
+var KEY_LOCK="submissionTracker.lock"; /* brute-force throttle counters */
+var TEMPLATES={
+  aba:{label:"ABA",kind:"aba"},
+  coursera:{label:"Coursera",kind:"coursera"},
+  module:{label:"Module Tests 1–5",kind:"module"},
+  project:{label:"Open-Ended Project",kind:"project"},
+  record:{label:"Record Finalisation",kind:"record"},
+  report:{label:"Report Finalisation",kind:"report"}
+};
+var TYPE_TEMPLATES={Theory:["aba","coursera","module"],Lab:["project","record","report"],"Zero-credit":[]};
+function makeItems(templateKeys){
+  var items=[];
+  templateKeys.forEach(function(t){
+    if(t==="module"){for(var n=1;n<=5;n++)items.push({id:uid(),kind:"module",name:"Module Test "+n,status:"pending",due:"",marks:"",notes:""});}
+    else if(TEMPLATES[t])items.push({id:uid(),kind:TEMPLATES[t].kind,name:TEMPLATES[t].label,status:"pending",due:"",marks:"",notes:""});
+  });
+  return items;
+}
+function seed(){
+  var theory=["Management and Engineering Economics","Computer Networks","Automata Theory","Cryptography and Network Security","Open Elective (E-Waste)","Research Methodology & Intellectual Property Rights"];
+  var lab=["Computer Networks Laboratory","DevOps Laboratory","Full Stack Development (FSD)"];
+  var zero=["Environmental Studies (EVS)","NCC"];
+  var subjects=[];
+  theory.forEach(function(n){subjects.push({id:uid(),name:n,type:"Theory",items:makeItems(TYPE_TEMPLATES.Theory)});});
+  lab.forEach(function(n){subjects.push({id:uid(),name:n,type:"Lab",items:makeItems(TYPE_TEMPLATES.Lab)});});
+  zero.forEach(function(n){subjects.push({id:uid(),name:n,type:"Zero-credit",items:[]});});
+  return {subjects:subjects,tasks:[],customTypes:Object.create(null)};
+}
+
+/* ---------- Encrypted storage ---------- */
+var S=null;            /* decrypted state, memory only, wiped on lock */
+var masterKey=null;    /* PBKDF2 output, memory only, wiped on lock */
+var vaultMeta=null;    /* {salt, iter, verifier} for re-sealing on save */
+var unlocked=false;
+function readJson(key){
+  try{var raw=localStorage.getItem(key);return raw?JSON.parse(raw):null;}catch(e){return null;}
+}
+function wipeKey(key){
+  try{
+    var raw=localStorage.getItem(key);
+    if(raw)localStorage.setItem(key,b64Encode(randomBytes(Math.min(raw.length,65536))));
+  }catch(e){}
+  try{localStorage.removeItem(key);}catch(e){}
+}
+function save(){
+  if(!S||!masterKey||!vaultMeta)return;
+  try{
+    var sealed=sealState(masterKey,"vault",vaultMeta.salt,vaultMeta.iter,S);
+    localStorage.setItem(KEY_V2,JSON.stringify({
+      v:2,kdf:{salt:vaultMeta.salt,iter:vaultMeta.iter},verifier:vaultMeta.verifier,
+      nonce:sealed.nonce,data:sealed.data,tag:sealed.tag
+    }));
+  }catch(e){
+    alertModal("Could not save","Storage failed. Your latest change may not be saved.");
+  }
+}
+function adoptVault(vault,master,state){
+  vaultMeta={salt:vault.kdf.salt,iter:vault.kdf.iter,verifier:vault.verifier};
+  masterKey=master;S=state;
+}
+
+/* ---------- Brute-force throttle ---------- */
+function loadLock(){
+  var l=readJson(KEY_LOCK);
+  if(!l||typeof l.fails!=="number"||typeof l.until!=="number")return {fails:0,until:0};
+  return {fails:Math.max(0,Math.floor(l.fails)),until:l.until};
+}
+function lockRemainingMs(){return Math.max(0,loadLock().until-Date.now());}
+function recordFailedAttempt(){
+  var l=loadLock();l.fails+=1;
+  l.until=Date.now()+throttleDelayMs(l.fails);
+  try{localStorage.setItem(KEY_LOCK,JSON.stringify(l));}catch(e){}
+  return l;
+}
+function resetLock(){wipeKey(KEY_LOCK);}
+
+/* ---------- PIN ---------- */
+var pinMode="unlock",pinBuf="",pinFirst="",pinBusy=false,countdownTimer=null;
+function hasPinSet(){
+  if(localStorage.getItem(KEY_V2))return true;
+  var v1=readJson(KEY_V1);
+  return !!(v1&&v1.pin&&v1.pin.salt&&v1.pin.hash);
+}
+function renderDots(){
+  var d=document.getElementById("pinDots");d.innerHTML="";
+  for(var i=0;i<8;i++){var s=document.createElement("span");if(i<pinBuf.length)s.className="filled";d.appendChild(s);}
+}
+function pinMsg(t,ok){var m=document.getElementById("pinMsg");m.textContent=t||"";m.className=ok?"ok":"";}
+function setKeypadEnabled(on){
+  document.querySelectorAll("#keypad button").forEach(function(b){b.disabled=!on;});
+}
+function refreshLockoutUi(){
+  var remaining=lockRemainingMs();
+  if(remaining>0){
+    setKeypadEnabled(false);
+    pinMsg("Too many wrong PINs. Try again in "+Math.ceil(remaining/1000)+"s.");
+    if(!countdownTimer)countdownTimer=setInterval(function(){
+      if(lockRemainingMs()<=0){
+        clearInterval(countdownTimer);countdownTimer=null;
+        setKeypadEnabled(true);pinMsg("Enter your PIN.",true);
+      }else refreshLockoutUi();
+    },500);
+    return true;
+  }
+  setKeypadEnabled(true);
+  return false;
+}
+function setupPinScreen(){
+  pinBuf="";pinFirst="";pinBusy=false;
+  pinMode=hasPinSet()?"unlock":"setup1";
+  document.getElementById("pinTitle").textContent=
+    pinMode==="unlock"?"Enter your 8-digit PIN":"Create your 8-digit PIN";
+  if(!refreshLockoutUi())
+    pinMsg(pinMode==="unlock"?"":"Choose 8 numbers. There is no forgot-PIN option — remember it well.",true);
+  renderDots();
+}
+function buildKeypad(){
+  var kp=document.getElementById("keypad");kp.innerHTML="";
+  ["1","2","3","4","5","6","7","8","9","","0","⌫"].forEach(function(k){
+    var b=document.createElement("button");b.textContent=k;
+    if(k==="")b.className="blank";
+    b.onclick=function(){pinKey(k);};
+    kp.appendChild(b);
+  });
+}
+function pinKey(k){
+  if(pinBusy||lockRemainingMs()>0)return;
+  if(k==="⌫"){pinBuf=pinBuf.slice(0,-1);renderDots();return;}
+  if(!k||pinBuf.length>=8)return;
+  pinBuf+=k;renderDots();
+  if(pinBuf.length===8)setTimeout(pinComplete,120);
+}
+function pinShake(msg){
+  var d=document.getElementById("pinDots");d.classList.remove("shake");void d.offsetWidth;d.classList.add("shake");
+  pinMsg(msg);pinBuf="";renderDots();
+}
+function pinFailed(){
+  var l=recordFailedAttempt();
+  pinBusy=false;
+  if(throttleDelayMs(l.fails)>0){pinBuf="";renderDots();refreshLockoutUi();}
+  else pinShake("Wrong PIN. Try again.");
+}
+function pinComplete(){
+  if(pinBusy)return;
+  if(pinMode==="setup1"){
+    pinFirst=pinBuf;pinBuf="";pinMode="setup2";renderDots();
+    document.getElementById("pinTitle").textContent="Confirm your 8-digit PIN";
+    pinMsg("Enter the same 8 numbers again.",true);
+    return;
+  }
+  pinBusy=true;pinMsg("Checking…",true);setKeypadEnabled(false);
+  var pin=pinBuf;
+  setTimeout(function(){ /* let the UI paint before the KDF blocks it */
+    try{
+      if(pinMode==="setup2"){
+        if(pin!==pinFirst){
+          pinMode="setup1";pinBusy=false;setKeypadEnabled(true);
+          document.getElementById("pinTitle").textContent="Create your 8-digit PIN";
+          pinShake("PINs did not match. Start again.");return;
+        }
+        var legacy=readJson(KEY_V1),initial;
+        try{initial=legacy?sanitizeState(legacy):seed();}catch(e){initial=seed();}
+        var made=makeVault(pin,initial,calibrateIterations());
+        localStorage.setItem(KEY_V2,JSON.stringify(made.vault));
+        wipeKey(KEY_V1);resetLock();
+        adoptVault(made.vault,made.master,initial);
+        unlock();
+      }else{ /* unlock */
+        var vault=readJson(KEY_V2);
+        if(vault){
+          var opened=openVault(pin,vault);
+          if(!opened){setKeypadEnabled(true);pinFailed();return;}
+          resetLock();
+          adoptVault(vault,opened.master,sanitizeState(opened.state));
+          unlock();
+        }else{
+          /* Legacy v1.0: verify old hash, then migrate to encrypted vault. */
+          var v1=readJson(KEY_V1);
+          if(!v1||!v1.pin)throw new Error("no data");
+          var expected=hexDecode(String(v1.pin.hash));
+          var actual=hexDecode(legacyPinHashHex(pin,v1.pin.salt));
+          if(!constTimeEq(expected,actual)){setKeypadEnabled(true);pinFailed();return;}
+          var state=sanitizeState(v1);
+          var migrated=makeVault(pin,state,calibrateIterations());
+          localStorage.setItem(KEY_V2,JSON.stringify(migrated.vault));
+          wipeKey(KEY_V1);resetLock();
+          adoptVault(migrated.vault,migrated.master,state);
+          unlock();
+        }
+      }
+    }catch(e){
+      pinBusy=false;setKeypadEnabled(true);
+      pinShake("Could not unlock. Data may be damaged.");
+    }
+  },40);
+}
+function unlock(){
+  unlocked=true;pinBusy=false;pinBuf="";pinFirst="";
+  document.getElementById("pinScreen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  go("dashboard");resetInactivityTimer();
+}
+function lockNow(){
+  if(!unlocked&&pinMode!=="unlock")return;
+  unlocked=false;pinBusy=false;
+  if(masterKey){masterKey.fill(0);masterKey=null;}
+  S=null;vaultMeta=null;
+  closeModal();
+  document.getElementById("view").innerHTML="";
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("pinScreen").classList.remove("hidden");
+  setupPinScreen();
+}
+window.__lock=function(){lockNow();return "locked";};
+document.addEventListener("keydown",function(e){
+  if(unlocked){resetInactivityTimer();return;}
+  if(/^[0-9]$/.test(e.key))pinKey(e.key);
+  if(e.key==="Backspace")pinKey("⌫");
+});
+/* Auto-lock: backgrounded tab/app, or 5 minutes without interaction. */
+var inactivityTimer=null;
+function resetInactivityTimer(){
+  if(inactivityTimer)clearTimeout(inactivityTimer);
+  if(unlocked)inactivityTimer=setTimeout(lockNow,5*60*1000);
+}
+document.addEventListener("pointerdown",function(){if(unlocked)resetInactivityTimer();});
+document.addEventListener("visibilitychange",function(){
+  if(document.hidden&&unlocked)lockNow();
+});
+function verifyCurrentPin(pin){
+  if(!masterKey||!vaultMeta||!/^\d{8}$/.test(pin))return false;
+  var candidate=deriveMaster(pin,b64Decode(vaultMeta.salt),vaultMeta.iter);
+  var ok=constTimeEq(candidate,masterKey);
+  candidate.fill(0);
+  return ok;
+}
+
+/* ---------- Helpers ---------- */
+function todayStr(){var d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function fmtDate(ds){
+  if(!ds)return "";
+  var p=ds.split("-"),d=new Date(+p[0],+p[1]-1,+p[2]);
+  return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+}
+function isDoneItem(it){return it.status==="done"||it.status==="attended";}
+function subjectProgress(sub){
+  if(!sub.items.length)return null;
+  var done=sub.items.filter(isDoneItem).length;
+  return {done:done,total:sub.items.length,pct:Math.round(done/sub.items.length*100)};
+}
+function moduleInfo(sub){
+  var mods=sub.items.filter(function(i){return i.kind==="module";});
+  if(!mods.length)return null;
+  return {attended:mods.filter(function(i){return i.status==="attended";}).length,total:mods.length};
+}
+function statusLabel(s){return {"pending":"Pending","in-progress":"In progress","done":"Done","attended":"Attended","missed":"Missed"}[s]||"Pending";}
+function dueHtml(due,done){
+  if(!due)return "";
+  var t=todayStr(),cls=(!done&&due<t)?"overdue":"muted";
+  var suffix=(!done&&due<t)?" · overdue":(!done&&due===t)?" · today":"";
+  return '<div class="'+cls+'" style="font-size:13px">📅 '+esc(fmtDate(due))+suffix+"</div>";
+}
+
+/* ---------- Navigation ---------- */
+var tab="dashboard",currentSubjectId=null,taskFilter="all";
+function go(t){
+  tab=t;if(t!=="subject")currentSubjectId=null;
+  document.querySelectorAll("#bottomNav button").forEach(function(b){
+    b.classList.toggle("active",b.dataset.tab===t||(t==="subject"&&b.dataset.tab==="subjects"));
+  });
+  render();
+}
+function fabAction(){
+  if(!unlocked)return;
+  if(tab==="subjects"||tab==="dashboard")openAddSubject();
+  else if(tab==="tasks")openAddTask();
+  else if(tab==="subject")openAddItem();
+}
+function render(){
+  if(!unlocked||!S)return;
+  var v=document.getElementById("view"),fab=document.getElementById("fab");
+  fab.classList.toggle("hidden",tab==="settings");
+  if(tab==="dashboard")renderDashboard(v);
+  else if(tab==="subjects")renderSubjects(v);
+  else if(tab==="subject")renderSubjectDetail(v);
+  else if(tab==="tasks")renderTasks(v);
+  else if(tab==="settings")renderSettings(v);
+  window.scrollTo(0,0);
+}
+function setTitle(t,sub){document.getElementById("pageTitle").textContent=t;document.getElementById("pageSub").textContent=sub||"";}
+
+/* ---------- Dashboard ---------- */
+function renderDashboard(v){
+  setTitle("Dashboard","Your submissions at a glance");
+  var allItems=[],warnings=[],overdue=[],upcoming=[];
+  var t=todayStr(),in7=new Date();in7.setDate(in7.getDate()+7);
+  var in7s=in7.getFullYear()+"-"+String(in7.getMonth()+1).padStart(2,"0")+"-"+String(in7.getDate()).padStart(2,"0");
+  S.subjects.forEach(function(sub){
+    var mi=moduleInfo(sub);
+    if(mi&&mi.attended<2)warnings.push({sub:sub,mi:mi});
+    sub.items.forEach(function(it){
+      allItems.push(it);
+      if(it.due&&!isDoneItem(it)){
+        if(it.due<t)overdue.push({label:sub.name+" — "+it.name,due:it.due});
+        else if(it.due<=in7s)upcoming.push({label:sub.name+" — "+it.name,due:it.due});
+      }
+    });
+  });
+  S.tasks.forEach(function(tk){
+    if(tk.due&&!tk.done){
+      if(tk.due<t)overdue.push({label:"Task: "+tk.title,due:tk.due});
+      else if(tk.due<=in7s)upcoming.push({label:"Task: "+tk.title,due:tk.due});
+    }
+  });
+  overdue.sort(function(a,b){return a.due<b.due?-1:1;});
+  upcoming.sort(function(a,b){return a.due<b.due?-1:1;});
+  var done=allItems.filter(isDoneItem).length;
+  var pct=allItems.length?Math.round(done/allItems.length*100):0;
+  var openTasks=S.tasks.filter(function(tk){return !tk.done;}).length;
+  var C=2*Math.PI*44;
+  var html='<div class="card ringwrap"><div class="ring"><svg width="104" height="104">'
+    +'<circle cx="52" cy="52" r="44" fill="none" stroke="#232842" stroke-width="10"/>'
+    +'<circle cx="52" cy="52" r="44" fill="none" stroke="#6c7bff" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct/100))+'"/></svg>'
+    +'<div class="pct">'+pct+'%</div></div>'
+    +'<div class="grow"><h3>Overall progress</h3><p class="muted">'+done+" of "+allItems.length+" trackers done across "+S.subjects.length+" subjects.</p></div></div>";
+  html+='<div class="statgrid">'
+    +'<div class="stat"><b>'+openTasks+'</b><span>Open tasks</span></div>'
+    +'<div class="stat"><b style="color:var(--red)">'+overdue.length+'</b><span>Overdue</span></div>'
+    +'<div class="stat"><b style="color:var(--amber)">'+warnings.length+'</b><span>Module warnings</span></div></div>';
+  warnings.forEach(function(w){
+    html+='<div class="warn" onclick="openSubject(\''+esc(w.sub.id)+'\')">⚠️ <b>'+esc(w.sub.name)+"</b>: only "+w.mi.attended+" of "+w.mi.total+" module tests attended — minimum 2 required.</div>";
+  });
+  if(overdue.length){
+    html+="<h2>Overdue</h2><div class='card'>";
+    overdue.slice(0,8).forEach(function(o){html+='<div class="item"><div class="grow">'+esc(o.label)+dueHtml(o.due,false)+"</div></div>";});
+    html+="</div>";
+  }
+  if(upcoming.length){
+    html+="<h2>Due in next 7 days</h2><div class='card'>";
+    upcoming.slice(0,8).forEach(function(o){html+='<div class="item"><div class="grow">'+esc(o.label)+dueHtml(o.due,false)+"</div></div>";});
+    html+="</div>";
+  }
+  html+="<h2>Subjects</h2>";
+  S.subjects.forEach(function(sub){html+=subjectCard(sub);});
+  v.innerHTML=html;
+}
+function subjectCard(sub){
+  var p=subjectProgress(sub),mi=moduleInfo(sub);
+  var warn=mi&&mi.attended<2;
+  return '<div class="card" onclick="openSubject(\''+esc(sub.id)+'\')">'
+    +'<div class="row"><div class="grow"><h3>'+esc(sub.name)+'</h3>'
+    +'<span class="chip">'+esc(sub.type)+"</span> "
+    +(mi?'<span class="chip '+(warn?"missed":"attended")+'">Module tests '+mi.attended+"/"+mi.total+(warn?" · min 2 ⚠️":" ✓")+"</span>":"")
+    +"</div>"
+    +(p?'<b>'+p.pct+'%</b>':'<span class="muted">No trackers</span>')
+    +"</div>"
+    +(p?'<div class="bar"><div style="width:'+p.pct+'%"></div></div><div class="muted" style="margin-top:6px">'+p.done+" of "+p.total+" done</div>":"")
+    +"</div>";
+}
+
+/* ---------- Subjects ---------- */
+function renderSubjects(v){
+  setTitle("Subjects",S.subjects.length+" subjects · tap + to add");
+  var types=[];
+  S.subjects.forEach(function(s){if(types.indexOf(s.type)<0)types.push(s.type);});
+  var order=["Theory","Lab","Zero-credit"];
+  types.sort(function(a,b){
+    var ia=order.indexOf(a),ib=order.indexOf(b);
+    return (ia<0?99:ia)-(ib<0?99:ib);
+  });
+  var html="";
+  types.forEach(function(type){
+    html+="<h2>"+esc(type)+"</h2>";
+    S.subjects.filter(function(s){return s.type===type;}).forEach(function(sub){html+=subjectCard(sub);});
+  });
+  if(!S.subjects.length)html='<div class="empty">No subjects yet.<br>Tap + to add your first subject.</div>';
+  v.innerHTML=html;
+}
+function openSubject(id){currentSubjectId=id;go("subject");}
+function currentSubject(){return S?S.subjects.filter(function(s){return s.id===currentSubjectId;})[0]:null;}
+function renderSubjectDetail(v){
+  var sub=currentSubject();
+  if(!sub){go("subjects");return;}
+  setTitle(sub.name,sub.type+" subject");
+  var p=subjectProgress(sub),mi=moduleInfo(sub);
+  var html='<button class="btn ghost small" onclick="go(\'subjects\')">← All subjects</button><div style="height:14px"></div>';
+  if(mi&&mi.attended<2)html+='<div class="warn">⚠️ Module tests: '+mi.attended+" of "+mi.total+" attended. You must attend a minimum of 2.</div>";
+  else if(mi)html+='<div class="card" style="color:var(--green)">✓ Module test minimum met ('+mi.attended+" attended).</div>";
+  if(p)html+='<div class="card"><div class="row"><div class="grow"><h3>Progress</h3><div class="muted">'+p.done+" of "+p.total+' done</div></div><b>'+p.pct+'%</b></div><div class="bar"><div style="width:'+p.pct+'%"></div></div></div>';
+  html+='<div class="card">';
+  if(!sub.items.length)html+='<div class="empty">No trackers yet.<br>Tap + to add one (e.g. Assignment, Attendance).</div>';
+  sub.items.forEach(function(it){
+    html+='<div class="item"><button class="check '+(isDoneItem(it)?"on":"")+'" onclick="toggleItem(\''+esc(it.id)+'\')">'+(isDoneItem(it)?"✓":"")+"</button>"
+      +'<div class="grow" onclick="openEditItem(\''+esc(it.id)+'\')"><h3>'+esc(it.name)+'</h3>'
+      +dueHtml(it.due,isDoneItem(it))
+      +(it.marks?'<div class="muted">Marks: '+esc(it.marks)+"</div>":"")
+      +(it.notes?'<div class="muted">'+esc(it.notes)+"</div>":"")
+      +'</div><span class="chip '+esc(it.status)+'" onclick="openEditItem(\''+esc(it.id)+'\')">'+esc(statusLabel(it.status))+"</span></div>";
+  });
+  html+="</div>";
+  html+='<button class="btn ghost" onclick="openAddItem()">+ Add tracker item</button><div style="height:10px"></div>'
+    +'<button class="btn red" onclick="deleteSubject()">Delete this subject</button>';
+  v.innerHTML=html;
+}
+function toggleItem(itemId){
+  var sub=currentSubject();if(!sub)return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
+  if(it.kind==="module")it.status=it.status==="attended"?"pending":"attended";
+  else it.status=it.status==="done"?"pending":"done";
+  save();render();
+}
+function deleteSubject(){
+  var sub=currentSubject();if(!sub)return;
+  confirmModal("Delete subject?","“"+sub.name+"” and all its trackers will be deleted.",function(){
+    S.subjects=S.subjects.filter(function(s){return s.id!==sub.id;});
+    S.tasks.forEach(function(tk){if(tk.subjectId===sub.id)tk.subjectId="";});
+    save();go("subjects");
+  });
+}
+
+/* ---------- Tasks ---------- */
+function renderTasks(v){
+  setTitle("Tasks","Tap + to add a task");
+  var t=todayStr();
+  var filters=[["all","All"],["today","Today"],["upcoming","Upcoming"],["overdue","Overdue"],["done","Done"]];
+  var html='<div class="filters">';
+  filters.forEach(function(f){
+    html+='<button class="'+(taskFilter===f[0]?"active":"")+'" onclick="taskFilter=\''+f[0]+'\';render()">'+f[1]+"</button>";
+  });
+  html+="</div>";
+  var list=S.tasks.filter(function(tk){
+    if(taskFilter==="done")return tk.done;
+    if(tk.done)return false;
+    if(taskFilter==="today")return tk.due===t;
+    if(taskFilter==="upcoming")return tk.due&&tk.due>t;
+    if(taskFilter==="overdue")return tk.due&&tk.due<t;
+    return true;
+  });
+  list.sort(function(a,b){
+    if(a.done!==b.done)return a.done?1:-1;
+    var da=a.due||"9999",db=b.due||"9999";
+    return da<db?-1:da>db?1:0;
+  });
+  if(!list.length)html+='<div class="empty">Nothing here. 🎉</div>';
+  else{
+    html+='<div class="card">';
+    list.forEach(function(tk){
+      var sub=S.subjects.filter(function(s){return s.id===tk.subjectId;})[0];
+      html+='<div class="item"><button class="check '+(tk.done?"on":"")+'" onclick="toggleTask(\''+esc(tk.id)+'\')">'+(tk.done?"✓":"")+"</button>"
+        +'<div class="grow"><h3 style="'+(tk.done?"text-decoration:line-through;color:var(--muted)":"")+'">'+esc(tk.title)+"</h3>"
+        +(sub?'<div class="muted">'+esc(sub.name)+"</div>":"")
+        +dueHtml(tk.due,tk.done)
+        +'</div><span class="chip '+esc(tk.priority)+'">'+esc(tk.priority)+'</span>'
+        +'<button class="iconbtn" onclick="deleteTask(\''+esc(tk.id)+'\')">🗑</button></div>';
+    });
+    html+="</div>";
+  }
+  v.innerHTML=html;
+}
+function toggleTask(id){
+  var tk=S.tasks.filter(function(x){return x.id===id;})[0];if(!tk)return;
+  tk.done=!tk.done;save();render();
+}
+function deleteTask(id){
+  var tk=S.tasks.filter(function(x){return x.id===id;})[0];if(!tk)return;
+  confirmModal("Delete task?","“"+tk.title+"” will be deleted.",function(){
+    S.tasks=S.tasks.filter(function(x){return x.id!==id;});save();render();
+  });
+}
+
+/* ---------- Settings ---------- */
+function renderSettings(v){
+  setTitle("Settings","");
+  v.innerHTML='<div class="card"><h3>🔒 App lock</h3><p class="muted">8-digit PIN. Your data is encrypted with it, the app locks when you leave it or after 5 minutes, and screenshots are blocked. There is no forgot-PIN option.</p>'
+    +'<button class="btn ghost" onclick="lockNow()">Lock now</button><div style="height:10px"></div>'
+    +'<button class="btn ghost" onclick="openChangePin()">Change PIN</button></div>'
+    +'<div class="card"><h3>💾 Backup</h3><p class="muted">Backups are encrypted with your PIN — anyone with the backup text still needs the PIN to read it. Keep both safe; a lost PIN means a lost backup too.</p>'
+    +'<button class="btn ghost" onclick="openExport()">Copy encrypted backup</button><div style="height:10px"></div>'
+    +'<button class="btn ghost" onclick="openImport()">Restore from backup</button></div>'
+    +'<div class="card"><h3>About</h3><p class="muted">Submission Tracker v1.1<br>All data is stored encrypted, only on this phone. No internet needed, no permissions.</p></div>'
+    +'<button class="btn red" onclick="openErase()">Erase all data</button>';
+}
+function openExport(){
+  openModal("<h2 style='margin-top:0'>Encrypted backup</h2>"
+    +"<p class='muted'>Enter your PIN to create the backup. It can only be restored with this PIN.</p>"
+    +"<label>Your 8-digit PIN</label><input id='expPin' type='password' inputmode='numeric' maxlength='8' autocomplete='off' placeholder='••••••••'>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn' onclick='doExport()'>Create backup</button></div>");
+}
+function doExport(){
+  var pin=document.getElementById("expPin").value;
+  if(!verifyCurrentPin(pin)){alertModal("Wrong PIN","Backup was not created.");return;}
+  var text=JSON.stringify(makeBackup(pin,S,vaultMeta.iter));
+  function done(){
+    alertModal("Backup copied","Paste it somewhere safe (e.g. a note or file), then clear your clipboard. It is encrypted — restoring needs your PIN.");
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(text).then(done,function(){showBackupText(text);});
+  else showBackupText(text);
+}
+function showBackupText(text){
+  openModal("<h2 style='margin-top:0'>Your encrypted backup</h2><p class='muted'>Long-press to select all and copy. Restoring it needs your PIN.</p>"
+    +"<textarea rows='8' readonly>"+esc(text)+"</textarea>"
+    +"<div class='actions'><button class='btn' onclick='closeModal()'>Done</button></div>");
+}
+function openImport(){
+  openModal("<h2 style='margin-top:0'>Restore backup</h2>"
+    +"<p class='muted'>Paste a backup and enter the PIN it was created with. This replaces your subjects, trackers and tasks — your current PIN stays the same. Leaving the app locks it, so paste everything in one go.</p>"
+    +"<textarea id='impText' rows='7' placeholder='Paste backup here'></textarea>"
+    +"<label>Backup PIN (8 digits)</label><input id='impPin' type='password' inputmode='numeric' maxlength='8' autocomplete='off' placeholder='••••••••'>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn' onclick='doImport()'>Restore</button></div>");
+}
+function doImport(){
+  var text=document.getElementById("impText").value;
+  var pin=document.getElementById("impPin").value;
+  if(text.length>3000000){alertModal("Backup too large","That text is too big to be a valid backup.");return;}
+  var data;
+  try{data=JSON.parse(text);}catch(e){alertModal("Invalid backup","That text is not a valid Submission Tracker backup.");return;}
+  var restored=null,legacy=false;
+  try{
+    if(data&&data.format==="submission-tracker-backup"){
+      if(!/^\d{8}$/.test(pin)){alertModal("PIN needed","Enter the 8-digit PIN this backup was created with.");return;}
+      var opened=openBackup(pin,data);
+      if(opened===null){alertModal("Cannot restore","Wrong backup PIN, or the backup is damaged.");return;}
+      restored=sanitizeState(opened);
+    }else if(data&&Array.isArray(data.subjects)){
+      legacy=true; /* v1.0 plaintext backup: PIN inside it is ignored */
+      restored=sanitizeState(data);
+    }else throw new Error("bad");
+  }catch(e){alertModal("Invalid backup","That text is not a valid Submission Tracker backup.");return;}
+  var counts=restored.subjects.length+" subjects and "+restored.tasks.length+" tasks";
+  confirmModal("Replace all data?",
+    "Restore "+counts+"? Everything currently in the app will be replaced. Your current PIN will not change."
+    +(legacy?" Note: this is an old unencrypted (v1.0) backup — anyone who has that text can read it, so delete old copies.":""),
+    function(){
+      S=restored;save();closeModal();go("dashboard");
+      alertModal("Restored","Your backup is now in the app, encrypted with your current PIN.");
+    },"Restore");
+}
+function openErase(){
+  openModal("<h2 style='margin-top:0'>Erase all data?</h2><p class='muted'>All subjects, trackers, tasks and your PIN will be deleted and the app will start fresh. Enter your PIN to confirm.</p>"
+    +"<label>Current 8-digit PIN</label><input id='erasePin' type='password' inputmode='numeric' maxlength='8' autocomplete='off' placeholder='••••••••'>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn red' onclick='doErase()'>Erase everything</button></div>");
+}
+function doErase(){
+  var pin=document.getElementById("erasePin").value;
+  if(!verifyCurrentPin(pin)){alertModal("Wrong PIN","Data was not erased.");return;}
+  wipeKey(KEY_V2);wipeKey(KEY_V1);wipeKey(KEY_LOCK);
+  if(masterKey){masterKey.fill(0);masterKey=null;}
+  S=null;vaultMeta=null;unlocked=false;
+  closeModal();
+  document.getElementById("view").innerHTML="";
+  document.getElementById("app").classList.add("hidden");
+  document.getElementById("pinScreen").classList.remove("hidden");
+  setupPinScreen();
+}
+function openChangePin(){
+  openModal("<h2 style='margin-top:0'>Change PIN</h2><p class='muted'>Your data will be re-encrypted with the new PIN. Old backups still need the old PIN.</p>"
+    +"<label>Current PIN</label><input id='cpCur' type='password' inputmode='numeric' maxlength='8' autocomplete='off' placeholder='••••••••'>"
+    +"<label>New 8-digit PIN</label><input id='cpNew' type='password' inputmode='numeric' maxlength='8' autocomplete='off' placeholder='••••••••'>"
+    +"<label>Confirm new PIN</label><input id='cpConf' type='password' inputmode='numeric' maxlength='8' autocomplete='off' placeholder='••••••••'>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn' onclick='doChangePin()'>Change PIN</button></div>");
+}
+function doChangePin(){
+  var cur=document.getElementById("cpCur").value,nw=document.getElementById("cpNew").value,cf=document.getElementById("cpConf").value;
+  if(!verifyCurrentPin(cur)){alertModal("Wrong PIN","Current PIN is incorrect.");return;}
+  if(!/^\d{8}$/.test(nw)){alertModal("Invalid PIN","New PIN must be exactly 8 numbers.");return;}
+  if(nw!==cf){alertModal("PINs don't match","New PIN and confirmation are different.");return;}
+  var made=makeVault(nw,S,calibrateIterations());
+  localStorage.setItem(KEY_V2,JSON.stringify(made.vault));
+  if(masterKey)masterKey.fill(0);
+  adoptVault(made.vault,made.master,S);
+  resetLock();closeModal();
+  alertModal("PIN changed","Your data is now encrypted with the new PIN. Use it next time you open the app.");
+}
+
+/* ---------- Modals ---------- */
+function openModal(html){
+  document.getElementById("modalRoot").innerHTML=
+    '<div class="modalwrap" onclick="if(event.target===this)closeModal()"><div class="modal">'+html+"</div></div>";
+}
+function closeModal(){var r=document.getElementById("modalRoot");if(r)r.innerHTML="";}
+function alertModal(title,msg){
+  openModal("<h2 style='margin-top:0'>"+esc(title)+"</h2><p class='muted'>"+esc(msg)+"</p>"
+    +"<div class='actions'><button class='btn' onclick='closeModal()'>OK</button></div>");
+}
+var confirmCb=null;
+function confirmModal(title,msg,cb,confirmLabel){
+  confirmCb=cb;
+  openModal("<h2 style='margin-top:0'>"+esc(title)+"</h2><p class='muted'>"+esc(msg)+"</p>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn red' onclick='closeModal();if(confirmCb)confirmCb()'>"+esc(confirmLabel||"Delete")+"</button></div>");
+}
+
+function openAddSubject(){
+  var typeOpts='<option>Theory</option><option>Lab</option><option>Zero-credit</option>';
+  Object.keys(S.customTypes).forEach(function(t){typeOpts+="<option>"+esc(t)+"</option>";});
+  typeOpts+='<option value="__new">➕ New type of subject…</option>';
+  var checks="";
+  Object.keys(TEMPLATES).forEach(function(k){
+    checks+='<div class="checkrow"><input type="checkbox" class="tplCheck" value="'+esc(k)+'"><span>'+esc(TEMPLATES[k].label)+"</span></div>";
+  });
+  openModal("<h2 style='margin-top:0'>Add subject</h2>"
+    +"<label>Subject name</label><input id='asName' placeholder='e.g. Data Structures'>"
+    +"<label>Type</label><select id='asType' onchange='addSubjectTypeChanged()'>"+typeOpts+"</select>"
+    +"<div id='asNewType' class='hidden'><label>New type name</label><input id='asTypeName' placeholder='e.g. Studio, Seminar, Project'>"
+    +"<label>Trackers to auto-create for this type</label>"+checks+"</div>"
+    +"<p class='muted' id='asHint'></p>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn' onclick='doAddSubject()'>Add subject</button></div>");
+  addSubjectTypeChanged();
+}
+function addSubjectTypeChanged(){
+  var sel=document.getElementById("asType"),val=sel.value;
+  document.getElementById("asNewType").classList.toggle("hidden",val!=="__new");
+  var hint="";
+  if(val==="Theory")hint="Auto-creates: ABA, Coursera, Module Tests 1–5 (minimum 2 attended).";
+  else if(val==="Lab")hint="Auto-creates: Open-Ended Project, Record Finalisation, Report Finalisation.";
+  else if(val==="Zero-credit")hint="No auto trackers — add your own items inside the subject.";
+  else if(val!=="__new"&&S.customTypes[val])hint="Auto-creates: "+(S.customTypes[val].map(function(k){return TEMPLATES[k]?TEMPLATES[k].label:k;}).join(", ")||"no trackers")+".";
+  document.getElementById("asHint").textContent=hint;
+}
+function doAddSubject(){
+  var name=cleanStr(document.getElementById("asName").value,200).trim();
+  if(!name){alertModal("Name needed","Enter the subject name.");return;}
+  var type=document.getElementById("asType").value,templates;
+  if(type==="__new"){
+    type=cleanStr(document.getElementById("asTypeName").value,60).trim();
+    if(!type){alertModal("Type name needed","Name your new subject type.");return;}
+    if(TYPE_TEMPLATES[type]||type==="__proto__"||type==="constructor"||type==="prototype"){
+      alertModal("Type name not allowed","That type name is already used or reserved. Pick another.");return;
+    }
+    templates=[];
+    document.querySelectorAll(".tplCheck:checked").forEach(function(c){
+      if(KNOWN_TEMPLATES[c.value])templates.push(c.value);
+    });
+    S.customTypes[type]=templates;
+  }else if(TYPE_TEMPLATES[type])templates=TYPE_TEMPLATES[type];
+  else templates=S.customTypes[type]||[];
+  var sub={id:uid(),name:name,type:type,items:makeItems(templates)};
+  S.subjects.push(sub);save();closeModal();openSubject(sub.id);
+}
+
+function openAddItem(){
+  var sub=currentSubject();if(!sub)return;
+  openModal("<h2 style='margin-top:0'>Add tracker item</h2><p class='muted'>For "+esc(sub.name)+"</p>"
+    +"<label>Item name</label><input id='aiName' placeholder='e.g. Assignment 1, Attendance, Viva'>"
+    +"<label>Due date (optional)</label><input id='aiDue' type='date'>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn' onclick='doAddItem()'>Add item</button></div>");
+}
+function doAddItem(){
+  var sub=currentSubject();if(!sub)return;
+  var name=cleanStr(document.getElementById("aiName").value,200).trim();
+  if(!name){alertModal("Name needed","Enter the item name.");return;}
+  sub.items.push({id:uid(),kind:"custom",name:name,status:"pending",due:cleanDate(document.getElementById("aiDue").value),marks:"",notes:""});
+  save();closeModal();render();
+}
+
+function openEditItem(itemId){
+  var sub=currentSubject();if(!sub)return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
+  var statuses=it.kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
+  var opts=statuses.map(function(s){
+    return '<option value="'+esc(s)+'"'+(it.status===s?" selected":"")+">"+esc(statusLabel(s))+"</option>";
+  }).join("");
+  openModal("<h2 style='margin-top:0'>"+esc(it.name)+"</h2><p class='muted'>"+esc(sub.name)+"</p>"
+    +"<label>Status</label><select id='eiStatus'>"+opts+"</select>"
+    +"<label>Due date</label><input id='eiDue' type='date' value='"+esc(it.due)+"'>"
+    +"<label>Marks (optional)</label><input id='eiMarks' placeholder='e.g. 18/20' value='"+esc(it.marks)+"'>"
+    +"<label>Notes</label><textarea id='eiNotes' rows='3' placeholder='Anything to remember…'>"+esc(it.notes)+"</textarea>"
+    +"<div class='actions'><button class='btn red' onclick=\"deleteItem('"+esc(it.id)+"')\">Delete</button>"
+    +"<button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn' onclick=\"saveItem('"+esc(it.id)+"')\">Save</button></div>");
+}
+function saveItem(itemId){
+  var sub=currentSubject();if(!sub)return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
+  var allowed=it.kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
+  var status=document.getElementById("eiStatus").value;
+  it.status=allowed.indexOf(status)>=0?status:"pending";
+  it.due=cleanDate(document.getElementById("eiDue").value);
+  it.marks=cleanStr(document.getElementById("eiMarks").value,50).trim();
+  it.notes=cleanStr(document.getElementById("eiNotes").value,5000).trim();
+  save();closeModal();render();
+}
+function deleteItem(itemId){
+  var sub=currentSubject();if(!sub)return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];
+  confirmModal("Delete item?","“"+(it?it.name:"")+"” will be removed from "+sub.name+".",function(){
+    sub.items=sub.items.filter(function(i){return i.id!==itemId;});save();closeModal();render();
+  });
+}
+
+function openAddTask(){
+  var opts='<option value="">No subject</option>';
+  S.subjects.forEach(function(s){opts+='<option value="'+esc(s.id)+'">'+esc(s.name)+"</option>";});
+  openModal("<h2 style='margin-top:0'>Add task</h2>"
+    +"<label>Task</label><input id='atTitle' placeholder='e.g. Finish ABA draft'>"
+    +"<label>Subject (optional)</label><select id='atSubject'>"+opts+"</select>"
+    +"<label>Due date (optional)</label><input id='atDue' type='date'>"
+    +"<label>Priority</label><select id='atPriority'><option value='low'>Low</option><option value='medium' selected>Medium</option><option value='high'>High</option></select>"
+    +"<div class='actions'><button class='btn ghost' onclick='closeModal()'>Cancel</button>"
+    +"<button class='btn' onclick='doAddTask()'>Add task</button></div>");
+}
+function doAddTask(){
+  var title=cleanStr(document.getElementById("atTitle").value,300).trim();
+  if(!title){alertModal("Task needed","Enter what needs to be done.");return;}
+  var subjectId=document.getElementById("atSubject").value;
+  if(!S.subjects.some(function(s){return s.id===subjectId;}))subjectId="";
+  var priority=document.getElementById("atPriority").value;
+  if(["low","medium","high"].indexOf(priority)<0)priority="medium";
+  S.tasks.push({id:uid(),title:title,subjectId:subjectId,
+    due:cleanDate(document.getElementById("atDue").value),priority:priority,done:false});
+  save();closeModal();go("tasks");
+}
+
+/* ---------- Android back button hook ---------- */
+window.__back=function(){
+  if(!unlocked)return "locked";
+  if(document.getElementById("modalRoot").innerHTML){closeModal();return "handled";}
+  if(tab==="subject"){go("subjects");return "handled";}
+  if(tab!=="dashboard"){go("dashboard");return "handled";}
+  return "exit";
+};
+
+/* ---------- Init ---------- */
+buildKeypad();
+setupPinScreen();
+</script>
+</body>
+</html>

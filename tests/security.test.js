@@ -1,0 +1,276 @@
+"use strict";
+/* Security tests for the Submission Tracker v1.1 vault.
+   Extracts the SECURITY CORE section from the shipped index.html and tests
+   it against Node's crypto as an independent oracle, plus known vectors,
+   migration, tamper, throttle, XSS and malicious-backup cases.
+   Run: node tests/security.test.js */
+const fs = require("fs");
+const path = require("path");
+const nodeCrypto = require("crypto");
+const assert = require("assert");
+
+const html = fs.readFileSync(
+  path.join(__dirname, "..", "app", "src", "main", "assets", "index.html"), "utf8");
+const start = html.indexOf("/* === SECURITY CORE START");
+const end = html.indexOf("/* === SECURITY CORE END === */");
+assert(start >= 0 && end > start, "security core markers not found");
+const core = html.slice(start, end);
+/* Evaluate the core in this context (it declares plain functions/vars). */
+require("vm").runInThisContext(core, { filename: "security-core.js" });
+
+let passed = 0;
+function ok(name, fn) {
+  fn();
+  passed++;
+  console.log("  ok - " + name);
+}
+const hex = (b) => Buffer.from(b).toString("hex");
+const rand = (n) => new Uint8Array(nodeCrypto.randomBytes(n));
+
+console.log("SHA-256 / HMAC / PBKDF2");
+ok("sha256 known vector 'abc'", () => {
+  assert.strictEqual(hex(sha256Bytes(utf8Encode("abc"))),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+});
+ok("sha256 empty + 1,000,000 x 'a' vectors", () => {
+  assert.strictEqual(hex(sha256Bytes(new Uint8Array(0))),
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  assert.strictEqual(hex(sha256Bytes(new Uint8Array(1000000).fill(0x61))),
+    "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0");
+});
+ok("sha256 matches Node for random lengths (incl. padding edges)", () => {
+  for (const len of [1, 55, 56, 57, 63, 64, 65, 119, 120, 127, 128, 1000, 65537]) {
+    const data = rand(len);
+    assert.strictEqual(hex(sha256Bytes(data)),
+      nodeCrypto.createHash("sha256").update(data).digest("hex"), "len " + len);
+  }
+});
+ok("hmac-sha256 RFC 4231 test case 1", () => {
+  const key = new Uint8Array(20).fill(0x0b);
+  assert.strictEqual(hex(hmacSha256(key, utf8Encode("Hi There"))),
+    "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7");
+});
+ok("hmac-sha256 matches Node (incl. >64-byte key)", () => {
+  for (const klen of [1, 16, 32, 64, 65, 131]) {
+    const key = rand(klen), msg = rand(200);
+    assert.strictEqual(hex(hmacSha256(key, msg)),
+      nodeCrypto.createHmac("sha256", key).update(msg).digest("hex"));
+  }
+});
+ok("pbkdf2-hmac-sha256 known vectors", () => {
+  assert.strictEqual(hex(pbkdf2Sha256(utf8Encode("password"), utf8Encode("salt"), 1, 32)),
+    "120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b");
+  assert.strictEqual(hex(pbkdf2Sha256(utf8Encode("password"), utf8Encode("salt"), 4096, 32)),
+    "c5e478d59288c841aa530db6845c4c8d962893a001ce4e11a4963873aa98134a");
+});
+ok("pbkdf2 matches Node (multi-block dkLen)", () => {
+  const pw = rand(20), salt = rand(16);
+  assert.strictEqual(hex(pbkdf2Sha256(pw, salt, 500, 64)),
+    nodeCrypto.pbkdf2Sync(pw, salt, 500, 64, "sha256").toString("hex"));
+});
+
+console.log("ChaCha20");
+ok("chacha20 matches Node chacha20-poly1305 ciphertext (counter=1)", () => {
+  for (const len of [0, 1, 63, 64, 65, 200, 5000]) {
+    const key = rand(32), nonce = rand(12), data = rand(len);
+    const cipher = nodeCrypto.createCipheriv("chacha20-poly1305", key, nonce, { authTagLength: 16 });
+    const expected = Buffer.concat([cipher.update(data), cipher.final()]);
+    assert.strictEqual(hex(chacha20(key, nonce, 1, data)), expected.toString("hex"), "len " + len);
+  }
+});
+ok("chacha20 RFC 8439 encryption example", () => {
+  const key = new Uint8Array(32).map((_, i) => i);
+  const nonce = hexDecode("000000000000004a00000000");
+  const pt = utf8Encode("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.");
+  const ct = chacha20(key, nonce, 1, pt);
+  assert(hex(ct).startsWith("6e2e359a2568f98041ba0728dd0d6981"), hex(ct).slice(0, 32));
+  assert.strictEqual(utf8Decode(chacha20(key, nonce, 1, ct)), utf8Decode(pt));
+});
+
+console.log("Vault");
+const sampleState = () => sanitizeState({
+  subjects: [
+    { id: "s1", name: "Computer Networks", type: "Theory", items: [
+      { id: "i1", kind: "aba", name: "ABA", status: "done", due: "2026-12-20", marks: "9/10", notes: "héllo 🎓" },
+      { id: "i2", kind: "module", name: "Module Test 1", status: "attended", due: "", marks: "", notes: "" }
+    ]},
+    { id: "s2", name: "NCC", type: "Zero-credit", items: [] }
+  ],
+  tasks: [{ id: "t1", title: "Revise", subjectId: "s1", due: "2026-12-13", priority: "high", done: false }],
+  customTypes: { Studio: ["project", "report"] }
+});
+ok("vault round-trip with correct PIN (unicode preserved)", () => {
+  const state = sampleState();
+  const { vault } = makeVault("12345678", state, 20000);
+  const opened = openVault("12345678", vault);
+  assert(opened);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(opened.state)), JSON.parse(JSON.stringify(state)));
+});
+ok("wrong PIN rejected (verifier)", () => {
+  const { vault } = makeVault("12345678", sampleState(), 20000);
+  assert.strictEqual(openVault("87654321", vault), null);
+  assert.strictEqual(openVault("1234567", vault), null);
+});
+ok("stored vault contains no plaintext / PIN / subject names", () => {
+  const { vault } = makeVault("12345678", sampleState(), 20000);
+  const blob = JSON.stringify(vault);
+  for (const leak of ["Computer Networks", "12345678", "Revise", "héllo"])
+    assert(!blob.includes(leak), "leaked: " + leak);
+});
+ok("tampered ciphertext / tag / nonce / salt / iter all fail", () => {
+  const { vault } = makeVault("12345678", sampleState(), 20000);
+  const flipB64 = (s) => { const b = Buffer.from(s, "base64"); b[0] ^= 1; return b.toString("base64"); };
+  for (const mutate of [
+    (v) => { v.data = flipB64(v.data); },
+    (v) => { v.nonce = flipB64(v.nonce); },
+    (v) => { v.tag = (v.tag[0] === "0" ? "1" : "0") + v.tag.slice(1); },
+    (v) => { v.kdf.salt = flipB64(v.kdf.salt); },
+    (v) => { v.kdf.iter += 1; },
+    (v) => { v.verifier = "00".repeat(32); }
+  ]) {
+    const copy = JSON.parse(JSON.stringify(vault));
+    mutate(copy);
+    let result;
+    try { result = openVault("12345678", copy); } catch (e) { result = "threw"; }
+    assert(result === null || result === "threw", "tamper not detected");
+  }
+});
+ok("absurd KDF params rejected before deriving (DoS guard)", () => {
+  const { vault } = makeVault("12345678", sampleState(), 20000);
+  const copy = JSON.parse(JSON.stringify(vault));
+  copy.kdf.iter = 999999999;
+  assert.throws(() => openVault("12345678", copy));
+});
+ok("each save uses a fresh nonce (same state encrypts differently)", () => {
+  const state = sampleState();
+  const a = makeVault("12345678", state, 20000).vault;
+  const b = makeVault("12345678", state, 20000).vault;
+  assert.notStrictEqual(a.data, b.data);
+  assert.notStrictEqual(a.kdf.salt, b.kdf.salt);
+});
+ok("calibrated iterations within clamp", () => {
+  const iter = calibrateIterations();
+  assert(iter >= 100000 && iter <= 600000, String(iter));
+  const t0 = Date.now();
+  deriveMaster("12345678", rand(16), iter);
+  console.log("    (calibrated " + iter + " iters, derive took " + (Date.now() - t0) + "ms on this machine)");
+});
+
+console.log("Legacy v1.0 migration");
+ok("legacy hash format verified + data migrates to vault", () => {
+  const salt = "mxyz123abc", pin = "13572468";
+  const v1 = {
+    pin: { salt, hash: legacyPinHashHex(pin, salt) },
+    subjects: [{ id: "a", name: "Automata Theory", type: "Theory", items: [
+      { id: "b", kind: "coursera", name: "Coursera", status: "in-progress", due: "", marks: "", notes: "keep me" }]}],
+    tasks: [], customTypes: {}
+  };
+  /* wrong PIN must not verify */
+  assert(!constTimeEq(hexDecode(v1.pin.hash), hexDecode(legacyPinHashHex("00000000", salt))));
+  assert(constTimeEq(hexDecode(v1.pin.hash), hexDecode(legacyPinHashHex(pin, salt))));
+  const migratedState = sanitizeState(v1);
+  const { vault } = makeVault(pin, migratedState, 20000);
+  const opened = openVault(pin, vault);
+  assert.strictEqual(opened.state.subjects[0].items[0].notes, "keep me");
+  assert.strictEqual(opened.state.subjects[0].items[0].status, "in-progress");
+  assert(!("pin" in opened.state), "legacy PIN must not survive migration");
+});
+
+console.log("Backup");
+ok("encrypted backup round-trip; wrong PIN -> null; no plaintext", () => {
+  const backup = makeBackup("12345678", sampleState(), 20000);
+  const blob = JSON.stringify(backup);
+  assert(!blob.includes("Computer Networks") && !blob.includes("12345678"));
+  assert(openBackup("12345678", backup));
+  assert.strictEqual(openBackup("99999999", backup), null);
+});
+ok("tampered backup rejected", () => {
+  const backup = makeBackup("12345678", sampleState(), 20000);
+  const b = Buffer.from(backup.data, "base64"); b[3] ^= 0xff;
+  backup.data = b.toString("base64");
+  assert.strictEqual(openBackup("12345678", backup), null);
+});
+
+console.log("Throttle");
+ok("delay schedule: 4 free, then 30s doubling, 5min cap, never permanent", () => {
+  assert.strictEqual(throttleDelayMs(0), 0);
+  assert.strictEqual(throttleDelayMs(4), 0);
+  assert.strictEqual(throttleDelayMs(5), 30000);
+  assert.strictEqual(throttleDelayMs(6), 60000);
+  assert.strictEqual(throttleDelayMs(7), 120000);
+  assert.strictEqual(throttleDelayMs(8), 240000);
+  assert.strictEqual(throttleDelayMs(9), 300000);
+  assert.strictEqual(throttleDelayMs(1000), 300000);
+});
+
+console.log("XSS escaping + malicious backup sanitisation");
+ok("esc() neutralises markup, quotes, event handlers", () => {
+  assert.strictEqual(esc('<script>alert(1)</script>'), "&lt;script&gt;alert(1)&lt;/script&gt;");
+  assert.strictEqual(esc('"><img src=x onerror=alert(1)>'),
+    "&quot;&gt;&lt;img src=x onerror=alert(1)&gt;");
+  assert.strictEqual(esc("a'b&c"), "a&#39;b&amp;c");
+  assert.strictEqual(esc(null), "");
+});
+ok("crafted backup: script ids/status/priority/type neutralised, PIN ignored", () => {
+  const evil = JSON.parse(JSON.stringify({
+    pin: { salt: "x", hash: "00".repeat(32) },
+    subjects: [{
+      id: "');alert(1);//", name: "<svg onload=alert(1)>", type: 'Theory"><script>',
+      items: [{ id: 'x" onclick="alert(1)', kind: "evil", name: "n", status: 'done" onclick="x',
+                due: "2026-13-40", marks: "<b>", notes: "</textarea><script>alert(1)</script>" }]
+    }],
+    tasks: [{ id: "t", title: "x", subjectId: "');alert(1);//", due: "not-a-date",
+              priority: 'high" onclick="alert(1)', done: "yes" }],
+    customTypes: JSON.parse('{"__proto__":["aba"],"constructor":["aba"],"Studio":["aba","__proto__","bogus"]}')
+  }));
+  const clean = sanitizeState(evil);
+  assert(!("pin" in clean));
+  assert(/^[A-Za-z0-9_-]+$/.test(clean.subjects[0].id), clean.subjects[0].id);
+  assert(/^[A-Za-z0-9_-]+$/.test(clean.subjects[0].items[0].id));
+  assert.strictEqual(clean.subjects[0].items[0].kind, "custom");
+  assert.strictEqual(clean.subjects[0].items[0].status, "pending");
+  assert.strictEqual(clean.subjects[0].items[0].due, "");
+  assert.strictEqual(clean.tasks[0].priority, "medium");
+  assert.strictEqual(clean.tasks[0].done, false);
+  assert.strictEqual(clean.tasks[0].due, "");
+  /* task subject link remapped to the sanitised subject id */
+  assert.strictEqual(clean.tasks[0].subjectId, clean.subjects[0].id);
+  assert(!Object.prototype.hasOwnProperty.call(clean.customTypes, "__proto__"));
+  assert(!Object.prototype.hasOwnProperty.call(clean.customTypes, "constructor"));
+  assert.deepStrictEqual(clean.customTypes.Studio, ["aba"]);
+  assert.strictEqual({}.polluted, undefined);
+  /* rendering safety: every user string passes through esc() in the app;
+     the raw payload must not survive esc() */
+  assert(!esc(clean.subjects[0].name).includes("<svg"));
+  assert(!esc(clean.subjects[0].items[0].notes).includes("</textarea>"));
+});
+ok("absurd structures rejected", () => {
+  assert.throws(() => sanitizeState(null));
+  assert.throws(() => sanitizeState({ subjects: "nope" }));
+  assert.throws(() => sanitizeState({ subjects: new Array(201).fill({ name: "x", items: [] }) }));
+  assert.throws(() => sanitizeState({ subjects: [], tasks: new Array(1001).fill({ title: "x" }) }));
+  assert.throws(() => sanitizeState({ subjects: [{ name: "x", items: new Array(201).fill({ name: "y" }) }] }));
+  assert.throws(() => sanitizeState({ subjects: [{ name: "   ", items: [] }] }));
+});
+ok("duplicate ids de-duplicated", () => {
+  const clean = sanitizeState({ subjects: [
+    { id: "same", name: "A", type: "Theory", items: [] },
+    { id: "same", name: "B", type: "Lab", items: [] }], tasks: [] });
+  assert.notStrictEqual(clean.subjects[0].id, clean.subjects[1].id);
+});
+ok("uid uses secure randomness format + uniqueness", () => {
+  const seen = new Set();
+  for (let i = 0; i < 1000; i++) {
+    const id = uid();
+    assert(/^[0-9a-f]{18}$/.test(id));
+    seen.add(id);
+  }
+  assert.strictEqual(seen.size, 1000);
+});
+ok("constTimeEq correctness", () => {
+  assert(constTimeEq(new Uint8Array([1, 2]), new Uint8Array([1, 2])));
+  assert(!constTimeEq(new Uint8Array([1, 2]), new Uint8Array([1, 3])));
+  assert(!constTimeEq(new Uint8Array([1]), new Uint8Array([1, 2])));
+});
+
+console.log("\nAll " + passed + " security tests passed.");
