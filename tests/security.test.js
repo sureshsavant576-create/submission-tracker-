@@ -305,7 +305,7 @@ ok("constTimeEq correctness", () => {
   assert(!constTimeEq(new Uint8Array([1]), new Uint8Array([1, 2])));
 });
 
-console.log("Two-stage submission (Completed by me / Submitted to ma'am)");
+console.log("Two-stage submission (Completed by me / Submitted to faculty)");
 const stageItem = (over) => Object.assign({
   id: "i", kind: "aba", name: "ABA", status: "pending",
   completed: false, completedAt: "", submitted: false, submittedAt: "",
@@ -461,6 +461,187 @@ ok("dashboard stats: completed vs submitted vs need-to-submit vs overdue", () =>
      submitted Coursera and attended module test are NOT overdue */
   assert.deepStrictEqual(stats.overdue.map((o) => o.itemName), ["ABA", "Module Test 2"]);
   assert.strictEqual(stats.overdue[0].needsSubmit, true);
+});
+
+console.log("Internals + quiz (v1.4)");
+ok("sanitize keeps internal/quiz kinds, cleans marks, exam statuses only", () => {
+  const clean = sanitizeState({ subjects: [{ id: "s", name: "CN Lab", type: "Lab", items: [
+    { id: "1", kind: "internal", name: "Internal 1", status: "attended",
+      marks: "18/20", due: "", notes: "" },
+    { id: "2", kind: "internal", name: "Internal 2", status: "done",
+      marks: "<script>alert(1)</script>19", due: "", notes: "" },
+    { id: "3", kind: "quiz", name: "Quiz", status: "missed",
+      marks: " 9.5 / 10 ", due: "", notes: "" },
+    { id: "4", kind: "internal", name: "Internal 3", status: "pending",
+      marks: 42, due: "", notes: "" }
+  ] }], tasks: [], customTypes: { Studio: ["internals2", "quiz", "bogus"] } });
+  const items = clean.subjects[0].items;
+  assert.strictEqual(items[0].kind, "internal");
+  assert.strictEqual(items[0].marks, "18/20");
+  assert(itemFullyDone(items[0]), "attended internal counts done");
+  assert(!isSubmissionItem(items[0]), "internal has no submission stages");
+  assert.strictEqual(items[1].status, "pending", "exam status whitelist");
+  assert(!items[1].marks.includes("<"), "marks stripped of markup: " + items[1].marks);
+  assert.strictEqual(items[2].kind, "quiz");
+  assert.strictEqual(items[2].marks, "9.5 / 10");
+  assert.strictEqual(items[3].marks, "", "non-string marks cleared");
+  assert.deepStrictEqual(clean.customTypes.Studio, ["internals2", "quiz"],
+    "custom-type internals/quiz templates survive sanitize");
+  assert.strictEqual(cleanMarks("18/20"), "18/20");
+  assert.strictEqual(cleanMarks(""), "");
+  assert.strictEqual(cleanMarks("abc"), "");
+});
+ok("migration adds internals/quiz once; deleted ones not resurrected", () => {
+  const old = sanitizeState({ subjects: [
+    { id: "t", name: "CN", type: "Theory", items: [
+      { id: "a", kind: "aba", name: "ABA", status: "pending", due: "", marks: "", notes: "" }] },
+    { id: "l", name: "CN Lab", type: "Lab", items: [
+      { id: "p", kind: "project", name: "Open-Ended Project", status: "pending", due: "", marks: "", notes: "" }] },
+    { id: "z", name: "EVS", type: "Zero-credit", items: [] },
+    { id: "c", name: "Studio Sub", type: "Studio", items: [] }
+  ], tasks: [], customTypes: { Studio: ["internals2", "quiz"] } });
+  assert.strictEqual(old.schemaVersion, 0, "old data has no marker");
+  assert.strictEqual(applyMigrations(old), true);
+  const byId = Object.fromEntries(old.subjects.map((s) => [s.id, s]));
+  assert.deepStrictEqual(byId.t.items.filter((i) => i.kind === "internal").map((i) => i.name),
+    ["Internal 1", "Internal 2", "Internal 3"], "theory gets 3 internals");
+  assert.deepStrictEqual(byId.l.items.filter((i) => i.kind === "internal").map((i) => i.name),
+    ["Internal 1", "Internal 2"], "lab gets 2 internals");
+  assert.deepStrictEqual(byId.z.items.map((i) => i.name),
+    ["Internal 1", "Internal 2", "Internal 3", "Quiz"], "zero-credit gets 3 internals + quiz");
+  assert.deepStrictEqual(byId.c.items.map((i) => i.name),
+    ["Internal 1", "Internal 2", "Quiz"], "custom type templates migrate too");
+  assert.strictEqual(old.schemaVersion, 2);
+  const counts = old.subjects.map((s) => s.items.length);
+  assert.strictEqual(applyMigrations(old), false, "second run is a no-op");
+  assert.deepStrictEqual(old.subjects.map((s) => s.items.length), counts, "no duplicates");
+  /* delete an internal + the quiz, save/reload shape, migrate again */
+  byId.l.items = byId.l.items.filter((i) => i.name !== "Internal 2");
+  byId.z.items = byId.z.items.filter((i) => i.kind !== "quiz");
+  const reloaded = sanitizeState(JSON.parse(JSON.stringify(old)));
+  assert.strictEqual(reloaded.schemaVersion, 2, "marker survives sanitize/backup");
+  assert.strictEqual(applyMigrations(reloaded), false);
+  assert(!reloaded.subjects[1].items.some((i) => i.name === "Internal 2"),
+    "deleted internal not resurrected");
+  assert(!reloaded.subjects[2].items.some((i) => i.kind === "quiz"),
+    "deleted quiz not resurrected");
+});
+ok("backup round-trip keeps internals+marks; old backup gains them", () => {
+  const state = sanitizeState({ subjects: [
+    { id: "l", name: "DevOps Lab", type: "Lab", items: [
+      { id: "i1", kind: "internal", name: "Internal 1", status: "attended",
+        marks: "17/20", due: "", notes: "" }] },
+    { id: "z", name: "NCC", type: "Zero-credit", items: [
+      { id: "q1", kind: "quiz", name: "Quiz", status: "attended",
+        marks: "9/10", due: "", notes: "" }] }
+  ], tasks: [], customTypes: {}, schemaVersion: 2 });
+  const restored = sanitizeState(openBackup("12345678", makeBackup("12345678", state, 20000)));
+  assert.strictEqual(restored.subjects[0].items[0].marks, "17/20");
+  assert.strictEqual(restored.subjects[1].items[0].marks, "9/10");
+  /* pre-v1.4 backup payload: no internals, no schemaVersion */
+  const oldPayload = { subjects: [
+    { id: "l", name: "DevOps Lab", type: "Lab", items: [
+      { id: "p", kind: "project", name: "Open-Ended Project", status: "pending", due: "", marks: "", notes: "" }] },
+    { id: "z", name: "EVS", type: "Zero-credit", items: [] }
+  ], tasks: [], customTypes: {} };
+  const migrated = sanitizeState(openBackup("12345678", makeBackup("12345678", oldPayload, 20000)));
+  assert.strictEqual(applyMigrations(migrated), true);
+  assert.strictEqual(migrated.subjects[0].items.filter((i) => i.kind === "internal").length, 2);
+  assert.deepStrictEqual(migrated.subjects[1].items.map((i) => i.name),
+    ["Internal 1", "Internal 2", "Internal 3", "Quiz"]);
+});
+
+console.log("Not given by teacher (v1.4)");
+ok("not-given toggle clears stages; unset returns to pending; stages blocked while not given", () => {
+  const it = { id: "1", kind: "aba", name: "ABA", status: "done",
+    completed: true, completedAt: "2026-12-10", submitted: true,
+    submittedAt: "2026-12-11", notGiven: false, due: "2026-12-01", marks: "", notes: "" };
+  setItemNotGiven(it, true);
+  assert.strictEqual(it.notGiven, true);
+  assert.strictEqual(it.completed, false, "completed cleared");
+  assert.strictEqual(it.submitted, false, "submitted cleared");
+  assert.strictEqual(it.completedAt, "");
+  assert.strictEqual(it.submittedAt, "");
+  assert.strictEqual(it.status, "pending");
+  assert.strictEqual(it.due, "2026-12-01", "due date kept");
+  setItemStage(it, "submitted", true, "2026-12-12");
+  assert.strictEqual(it.submitted, false, "stage buttons cannot set stages while not given");
+  assert.strictEqual(itemFullyDone(it), false);
+  assert.strictEqual(itemNeedsSubmit(it), false);
+  assert.strictEqual(itemOverdue(it, "2026-12-12"), false, "never overdue while not given");
+  setItemNotGiven(it, false);
+  assert.strictEqual(it.notGiven, false);
+  assert.strictEqual(it.status, "pending", "back to pending");
+  assert.strictEqual(it.completed, false, "stages stay unticked");
+  assert.strictEqual(itemOverdue(it, "2026-12-12"), true, "overdue again once given");
+  /* exam items never carry the flag */
+  const exam = { id: "2", kind: "internal", name: "Internal 1", status: "pending", notGiven: false };
+  setItemNotGiven(exam, true);
+  assert.strictEqual(exam.notGiven, false);
+});
+ok("sanitize: literal boolean only, stages cleared, exam items forced false, old data defaults false", () => {
+  const clean = sanitizeState({ subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "done", completed: true,
+      completedAt: "2026-12-10", submitted: true, submittedAt: "2026-12-11",
+      notGiven: true, due: "2026-12-01", marks: "", notes: "" },
+    { id: "2", kind: "report", name: "Report", status: "pending",
+      notGiven: "yes", due: "", marks: "", notes: "" },
+    { id: "3", kind: "coursera", name: "Coursera", status: "pending",
+      notGiven: 1, due: "", marks: "", notes: "" },
+    { id: "4", kind: "internal", name: "Internal 1", status: "attended",
+      notGiven: true, marks: "18/20", due: "", notes: "" },
+    { id: "5", kind: "project", name: "Project", status: "pending",
+      due: "", marks: "", notes: "" }
+  ] }], tasks: [] });
+  const items = clean.subjects[0].items;
+  assert.strictEqual(items[0].notGiven, true);
+  assert.strictEqual(items[0].completed, false, "crafted stages cleared by notGiven");
+  assert.strictEqual(items[0].submitted, false);
+  assert.strictEqual(items[0].status, "pending");
+  assert.strictEqual(items[1].notGiven, false, "bogus string sanitised");
+  assert.strictEqual(items[2].notGiven, false, "bogus number sanitised");
+  assert.strictEqual(items[3].notGiven, false, "exam item cannot be not-given");
+  assert.strictEqual(items[3].status, "attended");
+  assert.strictEqual(items[4].notGiven, false, "old data without field defaults false");
+  /* repair mode (own vault) behaves the same */
+  const repaired = sanitizeStateSafe({ subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "done", completed: true,
+      submitted: true, notGiven: true, due: "", marks: "", notes: "" } ] }], tasks: [] });
+  assert.strictEqual(repaired.subjects[0].items[0].notGiven, true);
+  assert.strictEqual(repaired.subjects[0].items[0].submitted, false);
+});
+ok("stats exclude not-given from totals/overdue/need-submit, count separately", () => {
+  const subjects = sanitizeState({ subjects: [
+    { id: "s1", name: "CN", type: "Theory", items: [
+      { id: "1", kind: "aba", name: "ABA", status: "pending", notGiven: true,
+        due: "2026-12-01", marks: "", notes: "" },
+      { id: "2", kind: "coursera", name: "Coursera", status: "in-progress",
+        completed: true, completedAt: "2026-12-10", submitted: false,
+        due: "2026-12-01", marks: "", notes: "" },
+      { id: "3", kind: "module", name: "Module Test 1", status: "attended",
+        due: "", marks: "", notes: "" }
+    ] }], tasks: [] }).subjects;
+  const stats = submissionStats(subjects, "2026-12-12");
+  assert.strictEqual(stats.notGiven, 1);
+  assert.strictEqual(stats.submissionItems, 1, "not-given excluded from submission total");
+  assert.strictEqual(stats.totalItems, 2, "not-given excluded from progress denominator");
+  assert.strictEqual(stats.completed, 1);
+  assert.deepStrictEqual(stats.needSubmit.map((o) => o.itemName), ["Coursera"]);
+  assert.deepStrictEqual(stats.overdue.map((o) => o.itemName), ["Coursera"],
+    "past-due not-given ABA is not overdue");
+});
+ok("backup round-trip keeps notGiven; old backup defaults false", () => {
+  const state = sanitizeState({ subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "pending", notGiven: true,
+      due: "2026-12-20", marks: "", notes: "" } ] }], tasks: [], schemaVersion: 2 });
+  const restored = sanitizeState(openBackup("12345678", makeBackup("12345678", state, 20000)));
+  assert.strictEqual(restored.subjects[0].items[0].notGiven, true);
+  assert.strictEqual(restored.subjects[0].items[0].due, "2026-12-20");
+  const oldPayload = { subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "aba", name: "ABA", status: "pending", due: "", marks: "", notes: "" } ] }],
+    tasks: [], customTypes: {} };
+  const migrated = sanitizeState(openBackup("12345678", makeBackup("12345678", oldPayload, 20000)));
+  assert.strictEqual(migrated.subjects[0].items[0].notGiven, false);
 });
 
 console.log("\nAll " + passed + " security tests passed.");

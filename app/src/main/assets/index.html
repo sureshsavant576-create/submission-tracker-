@@ -65,6 +65,12 @@ main{padding:8px 16px 24px;max-width:680px;margin:0 auto}
 .chip.done,.chip.attended,.chip.submitted{background:var(--green-soft);color:var(--green)}
 .chip.in-progress,.chip.need-submit,.chip.medium{background:var(--amber-soft);color:var(--amber)}
 .chip.missed,.chip.high{background:var(--red-soft);color:var(--red)}
+.chip.not-given{background:var(--surface3);color:var(--muted)}
+.itemcard.notgiven{opacity:.82}
+.itemcard.notgiven h3{color:var(--muted)}
+.notgiven-toggle{width:100%;margin-top:10px;min-height:48px;border:1.5px dashed var(--border);border-radius:14px;color:var(--muted);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:7px;background:transparent}
+.notgiven-toggle.on{border-style:solid;background:var(--surface2);color:var(--text)}
+.notgiven-note{margin-top:12px;background:var(--surface2);border-radius:14px;padding:12px 14px;color:var(--muted);font-size:14px;font-weight:600}
 .chip.low{background:var(--green-soft);color:var(--green)}
 .pdot{width:9px;height:9px;border-radius:50%;flex-shrink:0;display:inline-block}
 .pdot.high{background:var(--red)}.pdot.medium{background:var(--amber)}.pdot.low{background:var(--green)}
@@ -124,29 +130,6 @@ nav button.active .navpill{background:var(--primary-soft)}
 @media (prefers-color-scheme:dark){.seg button.sel-attended{color:#0b2e1f}.seg button.sel-missed{color:#3a0d0f}}
 .itemcard{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:15px 16px;margin-bottom:12px;box-shadow:var(--shadow)}
 .itemcard .editbtn{color:var(--muted)}
-.needcard{background:var(--amber-soft);border:1.5px solid var(--amber-border);border-radius:var(--radius);padding:16px;margin-bottom:14px}
-.needcard h3{color:var(--amber);display:flex;align-items:center;gap:8px;font-size:16px}
-.needcard .item{border-bottom-color:var(--amber-border)}
-.hero{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff;border:none;border-radius:26px;padding:20px}
-@media (prefers-color-scheme:dark){.hero{color:#14162b}}
-.hero .muted{color:inherit;opacity:.85}
-.hero .ring .pct{color:inherit}
-.ringwrap{display:flex;align-items:center;gap:18px}
-.ring{position:relative;width:108px;height:108px;flex-shrink:0}
-.ring svg{transform:rotate(-90deg)}
-.ring .track{stroke:rgba(255,255,255,.35)}
-@media (prefers-color-scheme:dark){.ring .track{stroke:rgba(20,22,43,.25)}}
-.ring .prog{stroke:#fff;transition:stroke-dashoffset .4s ease}
-@media (prefers-color-scheme:dark){.ring .prog{stroke:#14162b}}
-.ring .pct{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:23px;font-weight:800}
-.statgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px}
-.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 8px;text-align:center;box-shadow:var(--shadow)}
-.stat .sic{display:flex;justify-content:center;margin-bottom:5px;color:var(--primary)}
-.stat b{font-size:22px;display:block;line-height:1.15}
-.stat span{font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.3;display:block}
-.stat.green .sic,.stat.green b{color:var(--green)}
-.stat.amber .sic,.stat.amber b{color:var(--amber)}
-.stat.red .sic,.stat.red b{color:var(--red)}
 .avatar{width:48px;height:48px;min-width:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;color:#fff}
 .avatar.t-theory{background:linear-gradient(135deg,#4f46e5,#7c3aed)}
 .avatar.t-lab{background:linear-gradient(135deg,#0e7490,#0891b2)}
@@ -154,6 +137,7 @@ nav button.active .navpill{background:var(--primary-soft)}
 .avatar.t-custom{background:linear-gradient(135deg,#b45309,#d97706)}
 .chev{color:var(--faint);display:flex}
 .grouphead{display:flex;align-items:center;gap:8px;margin:26px 2px 10px}
+main>.grouphead:first-child{margin-top:6px}
 .grouphead h2{margin:0}
 .grouphead .cnt{background:var(--surface2);color:var(--muted);font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px}
 .empty{text-align:center;color:var(--muted);padding:38px 16px;font-size:15px}
@@ -201,6 +185,13 @@ nav button.active .navpill{background:var(--primary-soft)}
 .keypad button:disabled{opacity:.35}
 .keypad button svg{width:30px;height:30px}
 .shake{animation:shake .4s}@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+.avatar.sm{width:42px;height:42px;min-width:42px;border-radius:14px;font-size:17px}
+.subjrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--border);min-height:64px}
+.subjrow:last-child{border-bottom:none}
+.marksrow{display:flex;align-items:center;gap:10px;margin-top:12px}
+.marksrow label{margin:0;font-size:14px}
+.marksrow input{flex:1;min-height:52px;font-size:17px;font-weight:700;text-align:center}
+.marksrow .btn{flex-shrink:0}
 .hidden{display:none!important}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -209,7 +200,6 @@ nav button.active .navpill{background:var(--primary-soft)}
   .keypad{grid-template-columns:repeat(3,68px);gap:11px}
   .keypad button{height:68px;font-size:24px}
   .stages{grid-template-columns:1fr}
-  .ringwrap{gap:13px}.ring{width:92px;height:92px}
 }
 
 </style>
@@ -526,9 +516,9 @@ function uid(){
    pollute prototypes, or smuggle a PIN. Unknown fields are dropped. */
 /* Null-prototype maps: KNOWN_TEMPLATES["__proto__"] must not be truthy. */
 var KNOWN_KINDS=Object.assign(Object.create(null),
-  {aba:1,coursera:1,module:1,project:1,record:1,report:1,custom:1});
+  {aba:1,coursera:1,module:1,project:1,record:1,report:1,internal:1,quiz:1,custom:1});
 var KNOWN_TEMPLATES=Object.assign(Object.create(null),
-  {aba:1,coursera:1,module:1,project:1,record:1,report:1});
+  {aba:1,coursera:1,module:1,project:1,record:1,report:1,internals2:1,internals3:1,quiz:1});
 function cleanStr(v,max){
   if(typeof v!=="string")return "";
   return v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").slice(0,max);
@@ -536,6 +526,12 @@ function cleanStr(v,max){
 function cleanId(v,seen){
   if(typeof v==="string"&&/^[A-Za-z0-9_-]{1,64}$/.test(v)&&!seen[v]){seen[v]=1;return v;}
   var id=uid();seen[id]=1;return id;
+}
+function isExamKind(kind){return kind==="module"||kind==="internal"||kind==="quiz";}
+function cleanMarks(v){
+  /* Internal/quiz marks: "18", "18.5" or "18/20" style only. */
+  if(typeof v!=="string")return "";
+  return v.replace(/[^0-9./ \-]/g,"").replace(/\s+/g," ").trim().slice(0,20);
 }
 function cleanDate(v){
   if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return "";
@@ -550,7 +546,7 @@ function cleanDate(v){
    are higher but still bounded. Whitelist rebuilding is identical. */
 function sanitizeState(raw,repair){
   if(!raw||typeof raw!=="object"||Array.isArray(raw)){
-    if(repair)return {subjects:[],tasks:[],customTypes:Object.create(null)};
+    if(repair)return {subjects:[],tasks:[],customTypes:Object.create(null),schemaVersion:0};
     throw new Error("invalid state");
   }
   var maxSubjects=repair?2000:200,maxItems=repair?2000:200,maxTasks=repair?10000:1000;
@@ -590,15 +586,21 @@ function sanitizeState(raw,repair){
         throw new Error("invalid state");
       }
       var kind=KNOWN_KINDS[ri.kind]?ri.kind:"custom";
-      var allowed=kind==="module"?["pending","attended","missed"]:["pending","in-progress","done"];
+      var allowed=isExamKind(kind)?["pending","attended","missed"]:["pending","in-progress","done"];
       var status=allowed.indexOf(ri.status)>=0?ri.status:"pending";
       /* Two-stage submission state (v1.2). Legacy items (v1.0/v1.1, no stage
          fields) migrate as: status "done" -> completed by me, NOT submitted
-         to ma'am (submission is never assumed). Bogus types are sanitised:
+         to faculty (submission is never assumed). Bogus types are sanitised:
          only literal true counts, dates must be real calendar dates, and
          submitted always implies completed. */
       var completed=false,submitted=false,completedAt="",submittedAt="";
-      if(kind!=="module"){
+      /* "Not given by teacher" (v1.4): only literal true counts, exam
+         items never carry it, and it clears any stage state — teacher
+         has not assigned it, so it cannot be completed/submitted. */
+      var notGiven=!isExamKind(kind)&&ri.notGiven===true;
+      if(notGiven){
+        status="pending";
+      }else if(!isExamKind(kind)){
         if("completed" in ri||"submitted" in ri){
           completed=ri.completed===true;
           submitted=ri.submitted===true;
@@ -615,8 +617,8 @@ function sanitizeState(raw,repair){
         name:cleanStr(ri.name,200).trim()||"Item",
         status:status,
         completed:completed,completedAt:completedAt,
-        submitted:submitted,submittedAt:submittedAt,
-        due:cleanDate(ri.due),marks:cleanStr(ri.marks,50),notes:cleanStr(ri.notes,5000)
+        submitted:submitted,submittedAt:submittedAt,notGiven:notGiven,
+        due:cleanDate(ri.due),marks:(kind==="internal"||kind==="quiz")?cleanMarks(ri.marks):cleanStr(ri.marks,50),notes:cleanStr(ri.notes,5000)
       });
     });
     var id=cleanId(rs.id,seen);
@@ -654,7 +656,9 @@ function sanitizeState(raw,repair){
       customTypes[typeName]=templates;
     });
   }
-  return {subjects:subjects,tasks:tasks,customTypes:customTypes};
+  var schemaVersion=(typeof raw.schemaVersion==="number"&&isFinite(raw.schemaVersion))
+    ?Math.min(99,Math.max(0,Math.floor(raw.schemaVersion))):0;
+  return {subjects:subjects,tasks:tasks,customTypes:customTypes,schemaVersion:schemaVersion};
 }
 /* For the user's own authenticated data only: never brick unlock on a
    damaged record. Backup restore deliberately does NOT use this. */
@@ -671,22 +675,33 @@ function errorCode(e){
 }
 
 /* Two-stage submission logic (v1.2), pure functions so they are unit-tested.
-   Stage 1 "Completed by me", stage 2 "Submitted to ma'am". Module tests
+   Stage 1 "Completed by me", stage 2 "Submitted to faculty". Module tests
    keep attended/missed/pending and have no stages. An item is fully done
    only when submitted (or attended, for module tests). */
-function isSubmissionItem(it){return !!it&&it.kind!=="module";}
+function isSubmissionItem(it){return !!it&&!isExamKind(it.kind);}
+function itemNotGiven(it){return isSubmissionItem(it)&&it.notGiven===true;}
 function itemFullyDone(it){
-  if(!it)return false;
-  return it.kind==="module"?it.status==="attended":it.submitted===true;
+  if(!it||itemNotGiven(it))return false;
+  return isExamKind(it.kind)?it.status==="attended":it.submitted===true;
 }
 function itemNeedsSubmit(it){
-  return isSubmissionItem(it)&&it.completed===true&&it.submitted!==true;
+  return isSubmissionItem(it)&&!itemNotGiven(it)&&it.completed===true&&it.submitted!==true;
 }
 function itemOverdue(it,today){
-  return !!it&&!!it.due&&it.due<today&&!itemFullyDone(it);
+  return !!it&&!itemNotGiven(it)&&!!it.due&&it.due<today&&!itemFullyDone(it);
+}
+function setItemNotGiven(it,on){
+  if(!isSubmissionItem(it))return it;
+  it.notGiven=on===true;
+  if(it.notGiven){
+    it.completed=false;it.completedAt="";
+    it.submitted=false;it.submittedAt="";
+    it.status="pending";
+  }
+  return it;
 }
 function setItemStage(it,stage,on,dateStr){
-  if(!isSubmissionItem(it))return it;
+  if(!isSubmissionItem(it)||itemNotGiven(it))return it;
   var today=cleanDate(dateStr);
   if(stage==="completed"){
     if(on){
@@ -712,16 +727,17 @@ function setItemStage(it,stage,on,dateStr){
   return it;
 }
 function submissionStats(subjects,today){
-  var stats={submissionItems:0,completed:0,submitted:0,needSubmit:[],
+  var stats={submissionItems:0,completed:0,submitted:0,needSubmit:[],notGiven:0,
     moduleAttended:0,moduleTotal:0,fullyDone:0,totalItems:0,overdue:[]};
   (subjects||[]).forEach(function(sub){
     (sub.items||[]).forEach(function(it){
+      if(itemNotGiven(it)){stats.notGiven++;return;}
       stats.totalItems++;
       if(itemFullyDone(it))stats.fullyDone++;
       if(it.kind==="module"){
         stats.moduleTotal++;
         if(it.status==="attended")stats.moduleAttended++;
-      }else{
+      }else if(isSubmissionItem(it)){
         stats.submissionItems++;
         if(it.completed===true)stats.completed++;
         if(it.submitted===true)stats.submitted++;
@@ -740,6 +756,39 @@ function submissionStats(subjects,today){
   stats.overdue.sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:0;});
   return stats;
 }
+/* v1.4 migration: internals + quiz. Theory gets Internal 1-3, Lab gets
+   Internal 1-2, Zero-credit gets Internal 1-3 + Quiz. Runs once, gated
+   by schemaVersion, so deleted internals/quiz are never resurrected and
+   relaunches never duplicate them. */
+function examItem(kind,name){
+  return {id:uid(),kind:kind,name:name,status:"pending",completed:false,
+    completedAt:"",submitted:false,submittedAt:"",notGiven:false,due:"",marks:"",notes:""};
+}
+function applyMigrations(state){
+  if(!state||typeof state!=="object")return false;
+  if((state.schemaVersion||0)>=2)return false;
+  (state.subjects||[]).forEach(function(sub){
+    var wanted=[];
+    if(sub.type==="Theory")wanted=[["internal","Internal 1"],["internal","Internal 2"],["internal","Internal 3"]];
+    else if(sub.type==="Lab")wanted=[["internal","Internal 1"],["internal","Internal 2"]];
+    else if(sub.type==="Zero-credit")wanted=[["internal","Internal 1"],["internal","Internal 2"],["internal","Internal 3"],["quiz","Quiz"]];
+    else{
+      var templates=(state.customTypes&&state.customTypes[sub.type])||[];
+      templates.forEach(function(t){
+        if(t==="internals2")wanted.push(["internal","Internal 1"],["internal","Internal 2"]);
+        else if(t==="internals3")wanted.push(["internal","Internal 1"],["internal","Internal 2"],["internal","Internal 3"]);
+        else if(t==="quiz")wanted.push(["quiz","Quiz"]);
+      });
+    }
+    sub.items=sub.items||[];
+    wanted.forEach(function(w){
+      var exists=sub.items.some(function(it){return it.kind===w[0]&&it.name===w[1];});
+      if(!exists)sub.items.push(examItem(w[0],w[1]));
+    });
+  });
+  state.schemaVersion=2;
+  return true;
+}
 /* === SECURITY CORE END === */
 
 /* ---------- Data / templates ---------- */
@@ -752,14 +801,22 @@ var TEMPLATES={
   module:{label:"Module Tests 1–5",kind:"module"},
   project:{label:"Open-Ended Project",kind:"project"},
   record:{label:"Record Finalisation",kind:"record"},
-  report:{label:"Report Finalisation",kind:"report"}
+  report:{label:"Report Finalisation",kind:"report"},
+  internals2:{label:"Internals (2) with marks",kind:"internal"},
+  internals3:{label:"Internals (3) with marks",kind:"internal"},
+  quiz:{label:"Quiz with marks",kind:"quiz"}
 };
-var TYPE_TEMPLATES={Theory:["aba","coursera","module"],Lab:["project","record","report"],"Zero-credit":[]};
+var TYPE_TEMPLATES={Theory:["aba","coursera","module","internals3"],Lab:["project","record","report","internals2"],"Zero-credit":["internals3","quiz"]};
 function makeItems(templateKeys){
   var items=[];
   templateKeys.forEach(function(t){
-    if(t==="module"){for(var n=1;n<=5;n++)items.push({id:uid(),kind:"module",name:"Module Test "+n,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",due:"",marks:"",notes:""});}
-    else if(TEMPLATES[t])items.push({id:uid(),kind:TEMPLATES[t].kind,name:TEMPLATES[t].label,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",due:"",marks:"",notes:""});
+    if(t==="module"){for(var n=1;n<=5;n++)items.push(examItem("module","Module Test "+n));}
+    else if(t==="internals2"||t==="internals3"){
+      var count=t==="internals2"?2:3;
+      for(var m=1;m<=count;m++)items.push(examItem("internal","Internal "+m));
+    }
+    else if(t==="quiz")items.push(examItem("quiz","Quiz"));
+    else if(TEMPLATES[t])items.push({id:uid(),kind:TEMPLATES[t].kind,name:TEMPLATES[t].label,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",notGiven:false,due:"",marks:"",notes:""});
   });
   return items;
 }
@@ -770,8 +827,8 @@ function seed(){
   var subjects=[];
   theory.forEach(function(n){subjects.push({id:uid(),name:n,type:"Theory",items:makeItems(TYPE_TEMPLATES.Theory)});});
   lab.forEach(function(n){subjects.push({id:uid(),name:n,type:"Lab",items:makeItems(TYPE_TEMPLATES.Lab)});});
-  zero.forEach(function(n){subjects.push({id:uid(),name:n,type:"Zero-credit",items:[]});});
-  return {subjects:subjects,tasks:[],customTypes:Object.create(null)};
+  zero.forEach(function(n){subjects.push({id:uid(),name:n,type:"Zero-credit",items:makeItems(TYPE_TEMPLATES["Zero-credit"])});});
+  return {subjects:subjects,tasks:[],customTypes:Object.create(null),schemaVersion:2};
 }
 
 /* ---------- Encrypted storage ---------- */
@@ -928,7 +985,7 @@ function pinComplete(){
           pinShake("PINs did not match. Start again.");return;
         }
         var legacy=readJson(KEY_V1),initial;
-        try{initial=legacy?sanitizeStateSafe(legacy):seed();}catch(e){initial=seed();}
+        try{initial=legacy?sanitizeStateSafe(legacy):seed();applyMigrations(initial);}catch(e){initial=seed();}
         var made=makeVault(pin,initial,calibrateIterations());
         localStorage.setItem(KEY_V2,JSON.stringify(made.vault));
         wipeKey(KEY_V1);resetLock();
@@ -941,6 +998,7 @@ function pinComplete(){
           if(!opened){setKeypadEnabled(true);pinFailed();return;}
           resetLock();
           adoptVault(vault,opened.master,sanitizeStateSafe(opened.state));
+          if(applyMigrations(S))save();
           unlock();
         }else{
           /* Legacy v1.0: verify old hash, then migrate to encrypted vault. */
@@ -949,7 +1007,7 @@ function pinComplete(){
           var expected=hexDecode(String(v1.pin.hash));
           var actual=hexDecode(legacyPinHashHex(pin,v1.pin.salt));
           if(!constTimeEq(expected,actual)){setKeypadEnabled(true);pinFailed();return;}
-          var state=sanitizeStateSafe(v1);
+          var state=sanitizeStateSafe(v1);applyMigrations(state);
           var migrated=makeVault(pin,state,calibrateIterations());
           localStorage.setItem(KEY_V2,JSON.stringify(migrated.vault));
           wipeKey(KEY_V1);resetLock();
@@ -1055,20 +1113,26 @@ function fmtDate(ds){
 function isDoneItem(it){return itemFullyDone(it);}
 function subjectProgress(sub){
   if(!sub.items.length)return null;
-  var done=sub.items.filter(itemFullyDone).length;
-  var completed=sub.items.filter(function(i){return isSubmissionItem(i)&&i.completed===true;}).length;
-  var submitted=sub.items.filter(function(i){return isSubmissionItem(i)&&i.submitted===true;}).length;
-  var needSubmit=sub.items.filter(itemNeedsSubmit).length;
-  return {done:done,total:sub.items.length,pct:Math.round(done/sub.items.length*100),
-    completed:completed,submitted:submitted,needSubmit:needSubmit};
+  /* Not-given items are excluded from progress totals: the teacher has
+     not assigned them, so they are not pending on Suresh. */
+  var notGiven=sub.items.filter(itemNotGiven).length;
+  var counted=sub.items.filter(function(i){return !itemNotGiven(i);});
+  var done=counted.filter(itemFullyDone).length;
+  var completed=counted.filter(function(i){return isSubmissionItem(i)&&i.completed===true;}).length;
+  var submitted=counted.filter(function(i){return isSubmissionItem(i)&&i.submitted===true;}).length;
+  var needSubmit=counted.filter(itemNeedsSubmit).length;
+  return {done:done,total:counted.length,
+    pct:counted.length?Math.round(done/counted.length*100):100,
+    completed:completed,submitted:submitted,needSubmit:needSubmit,notGiven:notGiven};
 }
 
 function stageChip(it){
-  if(it.kind==="module"){
+  if(isExamKind(it.kind)){
     var ic=it.status==="attended"?icon("check","sm"):it.status==="missed"?icon("x","sm"):icon("clock","sm");
     return '<span class="chip '+esc(it.status)+'">'+ic+esc(statusLabel(it.status))+"</span>";
   }
-  if(it.submitted===true)return '<span class="chip submitted">'+icon("send","sm")+"Submitted to ma'am</span>";
+  if(itemNotGiven(it))return '<span class="chip not-given">'+icon("clock","sm")+"Not given by teacher</span>";
+  if(it.submitted===true)return '<span class="chip submitted">'+icon("send","sm")+"Submitted to faculty</span>";
   if(it.completed===true)return '<span class="chip need-submit">'+icon("clock","sm")+"Completed — need to submit</span>";
   return '<span class="chip '+esc(it.status)+'">'+esc(statusLabel(it.status))+"</span>";
 }
@@ -1083,7 +1147,7 @@ function stageButtons(it){
   }
   return '<div class="stages">'
     +btn("completed","Completed by me",it.completed===true,it.completedAt,"")
-    +btn("submitted","Submitted to ma'am",it.submitted===true,it.submittedAt,"submitted")
+    +btn("submitted","Submitted to faculty",it.submitted===true,it.submittedAt,"submitted")
     +"</div>";
 }
 
@@ -1094,12 +1158,13 @@ function moduleInfo(sub){
 }
 function statusLabel(s){return {"pending":"Pending","in-progress":"In progress","done":"Done","attended":"Attended","missed":"Missed"}[s]||"Pending";}
 
-function dueHtml(due,done){
+function dueHtml(due,done,notGiven){
   if(!due)return "";
   var t=todayStr();
   var days=Math.round((new Date(due+"T00:00:00")-new Date(t+"T00:00:00"))/86400000);
   var rel,cls="due";
-  if(done){rel="";cls+=" done";}
+  if(notGiven){rel="";cls+=" done";}
+  else if(done){rel="";cls+=" done";}
   else if(days<0){rel=" · "+(-days)+(days===-1?" day overdue":" days overdue");cls+=" overdue";}
   else if(days===0){rel=" · Today";cls+=" today";}
   else if(days===1){rel=" · Tomorrow";}
@@ -1150,80 +1215,51 @@ function setTitle(t,sub){document.getElementById("pageTitle").textContent=t;docu
 /* ---------- Dashboard ---------- */
 
 function renderDashboard(v){
-  var now=new Date(),hour=now.getHours();
-  var greet=hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";
-  setTitle(greet,now.toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"}));
-  var warnings=[],overdue=[],upcoming=[];
-  var t=todayStr(),in7=new Date();in7.setDate(in7.getDate()+7);
-  var in7s=in7.getFullYear()+"-"+String(in7.getMonth()+1).padStart(2,"0")+"-"+String(in7.getDate()).padStart(2,"0");
-  var stats=submissionStats(S.subjects,t);
-  S.subjects.forEach(function(sub){
-    var mi=moduleInfo(sub);
-    if(mi&&mi.attended<2)warnings.push({sub:sub,mi:mi});
-    sub.items.forEach(function(it){
-      if(it.due&&!itemFullyDone(it)){
-        var label=sub.name+" — "+it.name+(itemNeedsSubmit(it)?" (completed — need to submit to ma'am)":"");
-        if(it.due<t)overdue.push({label:label,due:it.due,subjectId:sub.id});
-        else if(it.due<=in7s)upcoming.push({label:label,due:it.due,subjectId:sub.id});
-      }
-    });
-  });
-  S.tasks.forEach(function(tk){
-    if(tk.due&&!tk.done){
-      if(tk.due<t)overdue.push({label:"Task: "+tk.title,due:tk.due,subjectId:""});
-      else if(tk.due<=in7s)upcoming.push({label:"Task: "+tk.title,due:tk.due,subjectId:""});
-    }
-  });
-  overdue.sort(function(a,b){return a.due<b.due?-1:1;});
-  upcoming.sort(function(a,b){return a.due<b.due?-1:1;});
-  var pct=stats.totalItems?Math.round(stats.fullyDone/stats.totalItems*100):0;
-  var openTasks=S.tasks.filter(function(tk){return !tk.done;}).length;
-  var C=2*Math.PI*44;
-  function stat(cls,ic,val,label){
-    return '<div class="stat '+cls+'"><span class="sic">'+icon(ic)+"</span><b>"+val+"</b><span>"+label+"</span></div>";
+  /* Home = subjects only (Suresh's request): grouped subject rows,
+     name + minimal progress, tap opens the subject. Everything else
+     (tasks, stages, warnings detail) lives in its own tab/page. */
+  setTitle("Subjects",S.subjects.length+" subjects · tap one to open it");
+  if(!S.subjects.length){
+    v.innerHTML='<div class="card empty"><div class="eic">'+icon("book","lg")
+      +"</div>No subjects yet.<br>Tap + to add your first subject.</div>";
+    return;
   }
-  function dueList(title,rows){
-    var h="<h2>"+title+'</h2><div class="card">';
-    rows.slice(0,8).forEach(function(o){
-      h+='<div class="item'+(o.subjectId?" tap":"")+'"'+(o.subjectId?' onclick="openSubject(\''+esc(o.subjectId)+'\')"':"")
-        +'><div class="grow"><h3>'+esc(o.label)+"</h3>"+dueHtml(o.due,false)+"</div>"
-        +(o.subjectId?'<span class="chev">'+icon("chevron")+"</span>":"")+"</div>";
-    });
-    return h+"</div>";
-  }
-  var html='<div class="card hero ringwrap"><div class="ring"><svg width="108" height="108" aria-hidden="true">'
-    +'<circle class="track" cx="54" cy="54" r="44" fill="none" stroke-width="10"/>'
-    +'<circle class="prog" cx="54" cy="54" r="44" fill="none" stroke-width="10" stroke-linecap="round" stroke-dasharray="'+C+'" stroke-dashoffset="'+(C*(1-pct/100))+'"/></svg>'
-    +'<div class="pct">'+pct+'%</div></div>'
-    +'<div class="grow"><h3>Overall progress</h3><p class="muted" style="margin:6px 0 0">'+stats.fullyDone+" of "+stats.totalItems+" fully done (submitted to ma'am / module test attended) across "+S.subjects.length+" subjects.</p></div></div>";
-  html+='<div class="statgrid">'
-    +stat("","check",stats.completed,"Completed by me")
-    +stat("green","send",stats.submitted,"Submitted to ma'am")
-    +stat("amber","clock",stats.needSubmit.length,"Need to submit")+"</div>";
-  html+='<div class="statgrid">'
-    +stat("","list",openTasks,"Open tasks")
-    +stat("red","alert",overdue.length,"Overdue")
-    +stat("amber","target",warnings.length,"Module warnings")+"</div>";
-  if(stats.needSubmit.length){
-    html+='<div class="needcard"><h3>'+icon("send")+"Completed — need to submit to ma'am ("+stats.needSubmit.length+")</h3>";
-    stats.needSubmit.slice(0,10).forEach(function(n){
-      html+='<div class="item tap" onclick="openSubject(\''+esc(n.subjectId)+'\')"><div class="grow"><h3>'
-        +esc(n.itemName)+'</h3><div class="muted">'+esc(n.subjectName)+"</div>"+dueHtml(n.due,false)
-        +'</div><span class="chev">'+icon("chevron")+"</span></div>";
-    });
-    if(stats.needSubmit.length>10)html+='<div class="muted" style="padding-top:10px">…and '+(stats.needSubmit.length-10)+" more in Subjects.</div>";
+  var types=[];
+  S.subjects.forEach(function(s){if(types.indexOf(s.type)<0)types.push(s.type);});
+  var order=["Theory","Lab","Zero-credit"];
+  types.sort(function(a,b){
+    var ia=order.indexOf(a),ib=order.indexOf(b);
+    return (ia<0?99:ia)-(ib<0?99:ib);
+  });
+  var html="";
+  types.forEach(function(type){
+    var group=S.subjects.filter(function(s){return s.type===type;});
+    html+='<div class="grouphead"><h2>'+esc(type)+'</h2><span class="cnt">'+group.length+"</span></div>"
+      +'<div class="card">';
+    group.forEach(function(sub){html+=homeSubjectRow(sub);});
     html+="</div>";
-  }
-  warnings.forEach(function(w){
-    html+='<div class="warn" onclick="openSubject(\''+esc(w.sub.id)+'\')"><span class="wic">'+icon("alert")+"</span><div><b>"+esc(w.sub.name)+"</b>: only "+w.mi.attended+" of "+w.mi.total+" module tests attended — minimum 2 required.</div></div>";
   });
-  if(overdue.length)html+=dueList("Overdue",overdue);
-  if(upcoming.length)html+=dueList("Due in next 7 days",upcoming);
-  html+="<h2>Subjects</h2>";
-  if(!S.subjects.length)
-    html+='<div class="card empty"><div class="eic">'+icon("book","lg")+"</div>No subjects yet.<br>Tap + to add your first subject.</div>";
-  S.subjects.forEach(function(sub){html+=subjectCard(sub);});
   v.innerHTML=html;
+}
+
+function homeSubjectRow(sub){
+  var p=subjectProgress(sub),mi=moduleInfo(sub);
+  var avatarCls=sub.type==="Theory"?"t-theory":sub.type==="Lab"?"t-lab":sub.type==="Zero-credit"?"t-zero":"t-custom";
+  var initial=esc((sub.name||"?").trim().charAt(0).toUpperCase()||"?");
+  var metrics=!sub.items.length
+    ?"No trackers yet"
+    :p.done+"/"+p.total+" done"
+      +(mi?" · Module tests "+mi.attended+"/"+mi.total:"")
+      +(p.notGiven?" · "+p.notGiven+" not given":"");
+  return '<button class="subjrow" onclick="openSubject(\''+esc(sub.id)+'\')" aria-label="Open '+esc(sub.name)+'">'
+    +'<span class="avatar sm '+avatarCls+'" aria-hidden="true">'+initial+"</span>"
+    +'<span class="grow"><h3>'+esc(sub.name)+'</h3><span class="muted">'+esc(metrics)+"</span>"
+    +(sub.items.length?'<span class="bar" style="display:block"><span style="display:block;height:100%;border-radius:99px;background:'
+      +(p.pct===100?"var(--green)":"linear-gradient(90deg,var(--primary),var(--primary2))")
+      +';width:'+p.pct+'%"></span></span>':"")
+    +"</span>"
+    +(p?"<b>"+p.pct+"%</b>":"")
+    +'<span class="chev">'+icon("chevron")+"</span></button>";
 }
 
 function subjectCard(sub){
@@ -1237,11 +1273,13 @@ function subjectCard(sub){
     +'<span class="chip">'+esc(sub.type)+"</span> "
     +(mi?'<span class="chip '+(warn?"missed":"attended")+'">'+(warn?icon("alert","sm"):icon("check","sm"))+"Module tests "+mi.attended+"/"+mi.total+(warn?" · min 2":"")+"</span>":"")
     +(p&&p.needSubmit?' <span class="chip need-submit">'+icon("send","sm")+p.needSubmit+" need to submit</span>":"")
+    +(p&&p.notGiven?' <span class="chip not-given">'+icon("clock","sm")+p.notGiven+" not given</span>":"")
     +"</div>"
     +(p?'<b>'+p.pct+'%</b>':'<span class="muted">No trackers</span>')
     +'<span class="chev">'+icon("chevron")+"</span></div>"
     +(p?'<div class="bar'+(p.pct===100?" green":"")+'"><div style="width:'+p.pct+'%"></div></div><div class="muted" style="margin-top:7px">'
-      +p.done+" of "+p.total+" fully done · "+p.completed+" completed by me · "+p.submitted+" submitted to ma'am</div>":"")
+      +p.done+" of "+p.total+" fully done · "+p.completed+" completed by me · "+p.submitted+" submitted to faculty"
+      +(p.notGiven?" · "+p.notGiven+" not given by teacher":"")+"</div>":"")
     +"</div>";
 }
 
@@ -1281,29 +1319,44 @@ function renderSubjectDetail(v){
   else if(mi)
     html+='<div class="card row" style="color:var(--green);font-weight:700">'+icon("check")+"<div>Module test minimum met ("+mi.attended+" attended).</div></div>";
   if(p)html+='<div class="card"><div class="row"><div class="grow"><h3>Progress</h3><div class="muted" style="margin-top:3px">'
-    +p.done+" of "+p.total+" fully done · "+p.completed+" completed by me · "+p.submitted+" submitted to ma'am"
+    +p.done+" of "+p.total+" fully done · "+p.completed+" completed by me · "+p.submitted+" submitted to faculty"
     +(p.needSubmit?" · "+p.needSubmit+" need to submit":"")
+    +(p.notGiven?" · "+p.notGiven+" not given by teacher":"")
     +'</div></div><b style="font-size:19px">'+p.pct+'%</b></div><div class="bar'+(p.pct===100?" green":"")+'"><div style="width:'+p.pct+'%"></div></div></div>';
   if(!sub.items.length)
     html+='<div class="card empty"><div class="eic">'+icon("list","lg")+"</div>No trackers yet.<br>Tap + to add one (e.g. Assignment, Attendance).</div>";
   sub.items.forEach(function(it){
-    var meta=dueHtml(it.due,itemFullyDone(it))
-      +(it.marks?'<div class="muted" style="margin-top:3px">Marks: '+esc(it.marks)+"</div>":"")
+    var meta=dueHtml(it.due,itemFullyDone(it),itemNotGiven(it))
+      +(it.marks&&it.kind!=="internal"&&it.kind!=="quiz"
+        ?'<div class="muted" style="margin-top:3px">Marks: '+esc(it.marks)+"</div>":"")
       +(it.notes?'<div class="muted" style="margin-top:3px">'+esc(it.notes)+"</div>":"");
     var head='<div class="row"><div class="grow"><h3>'+esc(it.name)+"</h3>"+meta+"</div>"
       +stageChip(it)
       +'<button class="iconbtn editbtn" aria-label="Edit '+esc(it.name)+'" onclick="openEditItem(\''+esc(it.id)+'\')">'+icon("edit")+"</button></div>";
-    if(it.kind==="module"){
+    if(isExamKind(it.kind)){
       function segBtn(status,label){
         return '<button class="'+(it.status===status?"sel-"+status:"")+'" aria-pressed="'+(it.status===status?"true":"false")
           +'" onclick="setModuleStatus(\''+esc(it.id)+'\',\''+status+'\')">'
           +(status==="attended"?icon("check","sm"):status==="missed"?icon("x","sm"):icon("clock","sm"))+label+"</button>";
       }
-      html+='<div class="itemcard">'+head+'<div class="seg" role="group" aria-label="Module test status">'
+      var marksHtml=(it.kind==="internal"||it.kind==="quiz")
+        ?'<div class="marksrow"><label for="marks-'+esc(it.id)+'">Marks</label>'
+          +'<input id="marks-'+esc(it.id)+'" value="'+esc(it.marks)+'" placeholder="e.g. 18/20"'
+          +' inputmode="decimal" maxlength="20" autocomplete="off" aria-label="Marks for '+esc(it.name)+'">'
+          +'<button class="btn small" onclick="saveMarks(\''+esc(it.id)+'\')">Save marks</button></div>'
+        :"";
+      html+='<div class="itemcard">'+head+'<div class="seg" role="group" aria-label="'+esc(it.name)+' status">'
         +segBtn("pending","Pending")+segBtn("attended","Attended")+segBtn("missed","Missed")
-        +"</div></div>";
+        +"</div>"+marksHtml+"</div>";
+    }else if(itemNotGiven(it)){
+      html+='<div class="itemcard notgiven">'+head
+        +'<div class="notgiven-note">Teacher has not given this yet — it does not count as pending or overdue.</div>'
+        +'<button class="notgiven-toggle on" aria-pressed="true" onclick="toggleNotGiven(\''+esc(it.id)+'\')">'
+        +icon("check","sm")+"Teacher gave it — mark as given</button></div>";
     }else{
-      html+='<div class="itemcard">'+head+stageButtons(it)+"</div>";
+      html+='<div class="itemcard">'+head+stageButtons(it)
+        +'<button class="notgiven-toggle" aria-pressed="false" onclick="toggleNotGiven(\''+esc(it.id)+'\')">'
+        +icon("clock","sm")+"Not given by teacher</button></div>";
     }
   });
   html+='<button class="btn ghost" onclick="openAddItem()">+ Add tracker item</button><div style="height:10px"></div>'
@@ -1312,18 +1365,28 @@ function renderSubjectDetail(v){
 }
 function setModuleStatus(itemId,status){
   var sub=currentSubject();if(!sub)return;
-  var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it||it.kind!=="module")return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it||!isExamKind(it.kind))return;
   if(["pending","attended","missed"].indexOf(status)<0)return;
   it.status=status;save();render();
   toast(it.name+": "+statusLabel(status));
 }
+function saveMarks(itemId){
+  var sub=currentSubject();if(!sub)return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];
+  if(!it||(it.kind!=="internal"&&it.kind!=="quiz"))return;
+  var input=document.getElementById("marks-"+it.id);
+  it.marks=cleanMarks(input?input.value:"");
+  save();render();
+  toast(it.marks?it.name+" marks saved: "+it.marks:it.name+" marks cleared");
+}
 function toggleItem(itemId){
   var sub=currentSubject();if(!sub)return;
   var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
-  if(it.kind==="module")it.status=it.status==="attended"?"pending":"attended";
+  if(itemNotGiven(it))return;
+  if(isExamKind(it.kind))it.status=it.status==="attended"?"pending":"attended";
   else setItemStage(it,"completed",it.completed!==true,todayStr());
   save();render();
-  if(it.kind==="module")toast(it.name+": "+statusLabel(it.status));
+  if(isExamKind(it.kind))toast(it.name+": "+statusLabel(it.status));
 }
 function toggleStage(itemId,stage){
   var sub=currentSubject();if(!sub)return;
@@ -1333,8 +1396,16 @@ function toggleStage(itemId,stage){
   else return;
   save();render();
   toast(stage==="submitted"
-    ?(it.submitted===true?"Submitted to ma'am":"Marked not submitted")
+    ?(it.submitted===true?"Submitted to faculty":"Marked not submitted")
     :(it.completed===true?"Completed by me":"Marked not completed"));
+}
+function toggleNotGiven(itemId){
+  var sub=currentSubject();if(!sub)return;
+  var it=sub.items.filter(function(i){return i.id===itemId;})[0];
+  if(!it||!isSubmissionItem(it))return;
+  setItemNotGiven(it,it.notGiven!==true);
+  save();render();
+  toast(it.notGiven===true?"Marked not given by teacher":"Marked as given — now pending");
 }
 function deleteSubject(){
   var sub=currentSubject();if(!sub)return;
@@ -1423,7 +1494,7 @@ function renderSettings(v){
     +setRow("download","","Restore from backup","Replace data from a backup; PIN stays the same","openImport()")
     +"</div>"
     +'<div class="card"><div class="row"><span class="sic" style="width:44px;height:44px;min-width:44px;border-radius:14px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center">'+icon("shield")+"</span>"
-    +'<div class="grow"><h3>About</h3><div class="muted">Submission Tracker v1.3<br>All data is stored encrypted, only on this phone. No internet needed, no permissions. Follows your phone\'s light/dark theme.</div></div></div></div>'
+    +'<div class="grow"><h3>About</h3><div class="muted">Submission Tracker v1.4<br>All data is stored encrypted, only on this phone. No internet needed, no permissions. Follows your phone\'s light/dark theme.</div></div></div></div>'
     +'<button class="btn red" onclick="openErase()">'+icon("trash","sm")+"Erase all data</button>";
 }
 
@@ -1470,10 +1541,10 @@ function doImport(){
       if(!/^\d{8}$/.test(pin)){alertModal("PIN needed","Enter the 8-digit PIN this backup was created with.");return;}
       var opened=openBackup(pin,data);
       if(opened===null){alertModal("Cannot restore","Wrong backup PIN, or the backup is damaged.");return;}
-      restored=sanitizeState(opened);
+      restored=sanitizeState(opened);applyMigrations(restored);
     }else if(data&&Array.isArray(data.subjects)){
       legacy=true; /* v1.0 plaintext backup: PIN inside it is ignored */
-      restored=sanitizeState(data);
+      restored=sanitizeState(data);applyMigrations(restored);
     }else throw new Error("bad");
   }catch(e){alertModal("Invalid backup","That text is not a valid Submission Tracker backup.");return;}
   var counts=restored.subjects.length+" subjects and "+restored.tasks.length+" tasks";
@@ -1567,9 +1638,9 @@ function addSubjectTypeChanged(){
   var sel=document.getElementById("asType"),val=sel.value;
   document.getElementById("asNewType").classList.toggle("hidden",val!=="__new");
   var hint="";
-  if(val==="Theory")hint="Auto-creates: ABA, Coursera, Module Tests 1–5 (minimum 2 attended).";
-  else if(val==="Lab")hint="Auto-creates: Open-Ended Project, Record Finalisation, Report Finalisation.";
-  else if(val==="Zero-credit")hint="No auto trackers — add your own items inside the subject.";
+  if(val==="Theory")hint="Auto-creates: ABA, Coursera, Module Tests 1–5 (minimum 2 attended), Internal 1–3 with marks.";
+  else if(val==="Lab")hint="Auto-creates: Open-Ended Project, Record Finalisation, Report Finalisation, Internal 1–2 with marks.";
+  else if(val==="Zero-credit")hint="Auto-creates: Internal 1–3 and Quiz, each with a marks field.";
   else if(val!=="__new"&&S.customTypes[val])hint="Auto-creates: "+(S.customTypes[val].map(function(k){return TEMPLATES[k]?TEMPLATES[k].label:k;}).join(", ")||"no trackers")+".";
   document.getElementById("asHint").textContent=hint;
 }
@@ -1606,36 +1677,42 @@ function doAddItem(){
   var sub=currentSubject();if(!sub)return;
   var name=cleanStr(document.getElementById("aiName").value,200).trim();
   if(!name){alertModal("Name needed","Enter the item name.");return;}
-  sub.items.push({id:uid(),kind:"custom",name:name,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",due:cleanDate(document.getElementById("aiDue").value),marks:"",notes:""});
+  sub.items.push({id:uid(),kind:"custom",name:name,status:"pending",completed:false,completedAt:"",submitted:false,submittedAt:"",notGiven:false,due:cleanDate(document.getElementById("aiDue").value),marks:"",notes:""});
   save();closeModal();render();toast("Tracker item added");
 }
 
 function openEditItem(itemId){
   var sub=currentSubject();if(!sub)return;
   var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
-  var isModule=it.kind==="module";
+  var isModule=isExamKind(it.kind);
   var statuses=isModule?["pending","attended","missed"]:["pending","in-progress"];
   var opts=statuses.map(function(s){
     return '<option value="'+esc(s)+'"'+(it.status===s?" selected":"")+">"+esc(statusLabel(s))+"</option>";
   }).join("");
   var stageHtml="";
   if(!isModule){
-    stageHtml="<label>Submission stages</label>"
+    stageHtml="<label>Teacher</label>"
+      +'<div class="checkrow"><input type="checkbox" id="eiNotGiven" onchange="stageModalChanged()"'
+      +(it.notGiven===true?" checked":"")+"><span>Not given by teacher"
+      +' <span class="muted">(not assigned yet — does not count as pending/overdue)</span></span></div>'
+      +"<label>Submission stages</label>"
       +'<div class="checkrow"><input type="checkbox" id="eiCompleted" onchange="stageModalChanged()"'
+      +(it.notGiven===true?" disabled":"")
       +(it.completed===true?" checked":"")+"><span>Completed by me"
       +(it.completed===true&&it.completedAt?' <span class="muted">('+esc(fmtDate(it.completedAt))+")</span>":"")
       +"</span></div>"
       +'<div class="checkrow"><input type="checkbox" id="eiSubmitted" onchange="stageModalChanged()"'
-      +(it.submitted===true?" checked":"")+"><span>Submitted to ma'am"
+      +(it.notGiven===true?" disabled":"")
+      +(it.submitted===true?" checked":"")+"><span>Submitted to faculty"
       +(it.submitted===true&&it.submittedAt?' <span class="muted">('+esc(fmtDate(it.submittedAt))+")</span>":"")
       +"</span></div>"
-      +'<p class="muted">Ticking "Submitted to ma\'am" also ticks "Completed by me". Unticking "Completed by me" clears both.</p>';
+      +'<p class="muted">Ticking "Submitted to faculty" also ticks "Completed by me". Unticking "Completed by me" clears both.</p>';
   }
   openModal("<h2>"+esc(it.name)+"</h2><p class='muted'>"+esc(sub.name)+"</p>"
     +"<label>Status</label><select id='eiStatus'>"+opts+"</select>"
     +stageHtml
     +"<label>Due date</label><input id='eiDue' type='date' value='"+esc(it.due)+"'>"
-    +"<label>Marks (optional)</label><input id='eiMarks' placeholder='e.g. 18/20' value='"+esc(it.marks)+"'>"
+    +"<label>Marks (optional)</label><input id='eiMarks' placeholder='e.g. 18/20' inputmode='decimal' maxlength='20' value='"+esc(it.marks)+"'>"
     +"<label>Notes</label><textarea id='eiNotes' rows='3' placeholder='Anything to remember…'>"+esc(it.notes)+"</textarea>"
     +"<div class='actions'><button class='btn red' onclick=\"deleteItem('"+esc(it.id)+"')\">Delete</button>"
     +"<button class='btn ghost' onclick='closeModal()'>Cancel</button>"
@@ -1643,29 +1720,38 @@ function openEditItem(itemId){
 }
 function stageModalChanged(){
   var c=document.getElementById("eiCompleted"),s=document.getElementById("eiSubmitted");
+  var ng=document.getElementById("eiNotGiven");
   if(!c||!s)return;
+  if(ng&&ng.checked){c.checked=false;s.checked=false;c.disabled=true;s.disabled=true;return;}
+  c.disabled=false;s.disabled=false;
   if(s.checked)c.checked=true;
   if(!c.checked)s.checked=false;
 }
 function saveItem(itemId){
   var sub=currentSubject();if(!sub)return;
   var it=sub.items.filter(function(i){return i.id===itemId;})[0];if(!it)return;
-  if(it.kind==="module"){
+  if(isExamKind(it.kind)){
     var allowed=["pending","attended","missed"];
     var status=document.getElementById("eiStatus").value;
     it.status=allowed.indexOf(status)>=0?status:"pending";
   }else{
     var base=document.getElementById("eiStatus").value;
-    it.status=(base==="in-progress")?"in-progress":"pending";
-    var wantCompleted=document.getElementById("eiCompleted").checked===true;
-    var wantSubmitted=document.getElementById("eiSubmitted").checked===true;
-    if(wantSubmitted)wantCompleted=true;
-    setItemStage(it,"completed",wantCompleted,todayStr());
-    setItemStage(it,"submitted",wantSubmitted,todayStr());
-    if(!wantCompleted&&base==="in-progress")it.status="in-progress";
+    var wantNotGiven=document.getElementById("eiNotGiven").checked===true;
+    if(wantNotGiven){
+      setItemNotGiven(it,true);
+    }else{
+      setItemNotGiven(it,false);
+      it.status=(base==="in-progress")?"in-progress":"pending";
+      var wantCompleted=document.getElementById("eiCompleted").checked===true;
+      var wantSubmitted=document.getElementById("eiSubmitted").checked===true;
+      if(wantSubmitted)wantCompleted=true;
+      setItemStage(it,"completed",wantCompleted,todayStr());
+      setItemStage(it,"submitted",wantSubmitted,todayStr());
+      if(!wantCompleted&&base==="in-progress")it.status="in-progress";
+    }
   }
   it.due=cleanDate(document.getElementById("eiDue").value);
-  it.marks=cleanStr(document.getElementById("eiMarks").value,50).trim();
+  it.marks=(it.kind==="internal"||it.kind==="quiz")?cleanMarks(document.getElementById("eiMarks").value):cleanStr(document.getElementById("eiMarks").value,50).trim();
   it.notes=cleanStr(document.getElementById("eiNotes").value,5000).trim();
   save();closeModal();render();toast("Saved");
 }

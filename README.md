@@ -6,8 +6,47 @@ All data is stored on-device only; the app requests no permissions
 and needs no internet.
 
 - Package: `com.suresh.submissiontracker`
-- Version: 1.3 (versionCode 5)
+- Version: 1.4 (versionCode 6)
 - minSdk 26 (Android 8.0+), targetSdk 34
+
+## Subjects-only home + internals/quiz (v1.4)
+
+- Home page is now just the subject list: subjects grouped by
+  Theory / Lab / Zero-credit / custom type, each row showing the
+  subject name, a small progress bar with done count (and module-test
+  count for theory), tap to open the subject. No summary/hero/stat
+  blocks, queues or lists on home — tasks, stages and detail live in
+  their own tabs/subject pages.
+- Internals with marks: Theory subjects get Internal 1–3, Lab
+  subjects Internal 1–2, Zero-credit subjects Internal 1–3 plus a
+  Quiz. Internals/quiz are exams, not submissions: Pending/Attended/
+  Missed status (attended counts toward progress) and a marks field
+  directly on the item card (blank until he fills it in, e.g.
+  `18` or `18/20`; sanitised to digits, `.`, `/`, `-`, spaces).
+  No Completed/Submitted stage buttons on them.
+- Existing data gains the internals/quiz automatically on first
+  unlock after updating, exactly once (schema-version marker in the
+  encrypted state): no duplicates on relaunch, and an internal/quiz
+  he deletes is not resurrected. New subjects include them by type;
+  "Internals (2)", "Internals (3)" and "Quiz" are also selectable
+  templates for new custom subject types. Old backups restore as
+  before and gain internals/quiz via the same migration; new backups
+  include internals and marks.
+- "Not given by teacher": any submission item (ABA, Coursera,
+  project, record, report, custom) can be marked not given yet, from
+  its card or the edit dialog. While marked, it shows a muted
+  "Not given by teacher" chip, the Completed/Submitted stage buttons
+  are hidden, and it does not count as pending, overdue,
+  need-to-submit, or in progress totals (subject rows show a separate
+  "n not given" count; its due date is kept but never shown overdue).
+  Marking it not given clears any Completed/Submitted stage state;
+  tapping "Teacher gave it" returns it to pending with stages
+  unticked. Internals/quiz/module tests are unaffected. The flag is
+  a literal-boolean field: bogus values in a crafted backup are
+  sanitised to false, old backups restore with it off, and new
+  backups include it.
+- Stage 2 is labelled "Submitted to faculty"; saved data and
+  internal field names are unchanged by the rename.
 
 ## Frontend overhaul (v1.3)
 
@@ -41,18 +80,18 @@ Finalisation, Report Finalisation, custom items) has two stages, each
 with its own toggle and date:
 
 1. **Completed by me** — the work is finished.
-2. **Submitted to ma'am** — it has actually been handed in.
+2. **Submitted to faculty** — it has actually been handed in.
 
-Marking "Submitted to ma'am" also marks "Completed by me"; unmarking
+Marking "Submitted to faculty" also marks "Completed by me"; unmarking
 "Completed by me" clears both. An item counts as fully done only once
 submitted. The dashboard shows completed vs submitted counts and a
-prominent "Completed — need to submit to ma'am" list, and an item past
+prominent "Completed — need to submit to faculty" list, and an item past
 its due date stays overdue until submitted, even if completed.
 Module tests keep attended/missed/pending (minimum 2 attended) and
 have no submission stages.
 
 Migration: items marked "done" in v1.0/v1.1 become "Completed by me"
-with "Submitted to ma'am" unticked — submission is never assumed.
+with "Submitted to faculty" unticked — submission is never assumed.
 Old backups (v1.1 encrypted, v1.0 plaintext) restore with the same
 mapping; new backups include both stages and their dates.
 
@@ -77,7 +116,7 @@ blank-screen / cannot-unlock path found, without changing data or PIN:
   retry once then offer a manual retry, and a missing/disabled
   Android System WebView shows an explanation instead of crashing.
 
-## Security model (v1.1, re-checked in v1.2, v1.2.1 and v1.3)
+## Security model (v1.1, re-checked in v1.2, v1.2.1, v1.3 and v1.4)
 
 The 8-digit PIN is not just a UI gate — it is the encryption key.
 
@@ -136,8 +175,8 @@ rooted/unlocked device. There is deliberately no PIN recovery.
 ## Tests
 
 ```bash
-node tests/security.test.js   # crypto vectors/oracle, tamper, throttle, XSS, backup, two-stage logic/migration
-node tests/app-flow.test.js   # PIN setup/unlock/lock/change, two-stage flow, v1.0 migration (DOM stub)
+node tests/security.test.js   # crypto vectors/oracle, tamper, throttle, XSS, backup, two-stage + internals/quiz migration
+node tests/app-flow.test.js   # PIN setup/unlock/lock/change, two-stage flow, subjects-only home, internals/quiz marks (DOM stub)
 ```
 
 ## Rebuild / update
