@@ -55,7 +55,8 @@ function boot(storage) {
     TextEncoder, TextDecoder, btoa, atob, alert() {}
   };
   sandbox.window = sandbox;
-  sandbox.scrollTo = () => {};
+  sandbox.scrollY = 0;
+  sandbox.scrollTo = (x, y) => { sandbox.scrollY = y; };
   vm.createContext(sandbox);
   vm.runInContext(script, sandbox, { filename: "index.html-script.js" });
   return sandbox;
@@ -276,15 +277,15 @@ function enterPin(app, pin) {
     tasks: [{ id: "t1", title: "<b>Task</b>", subjectId: "evil", due: app.todayStr(), priority: "high", done: false }],
     customTypes: {} });
   app.unlocked = true;
-  for (const tabName of ["dashboard", "subjects", "tasks", "settings"]) {
+  for (const tabName of ["dashboard", "tasks", "settings"]) {
     app.go(tabName);
     const html = app.document.getElementById("view").innerHTML;
     assert(html.length > 100, tabName + " renders");
     assert(!html.includes("<script>alert"), tabName + " escapes subject name");
     assert(!html.includes("<b>Task</b>"), tabName + " escapes task title");
   }
-  assert(app.document.getElementById("view").innerHTML.includes("v1.4"),
-    "settings shows v1.4");
+  assert(app.document.getElementById("view").innerHTML.includes("v1.4.1"),
+    "settings shows v1.4.1");
   app.openSubject("evil");
   let uiHtml = app.document.getElementById("view").innerHTML;
   assert(uiHtml.includes('aria-label="Module Test 1 status"'), "module segmented control rendered");
@@ -511,6 +512,233 @@ function enterPin(app, pin) {
   assert(!ngHtml.includes("<script>alert"), "not-given item name escaped");
   assert(ngHtml.includes("ABA &lt;script&gt;"), "escaped name present");
   console.log("  ok - v1.4 not given by teacher toggle/dialog/counts + faculty rename");
+
+  /* --- v1.4.1: scroll preservation, marks auto-attended, module not-given --- */
+  storage = new Map();
+  app = boot(storage);
+  app.S = app.seed();
+  app.unlocked = true;
+  const thSub = app.S.subjects.find((s) => s.type === "Theory");
+  const mods = thSub.items.filter((i) => i.kind === "module");
+  app.openSubject(thSub.id);
+  assert.strictEqual(app.scrollY, 0, "navigation starts at top");
+  app.scrollY = 640;
+  app.setModuleStatus(mods[0].id, "attended");
+  assert.strictEqual(mods[0].status, "attended");
+  assert.strictEqual(app.scrollY, 640, "Attended tap preserves scroll (no jump to top)");
+  assert.strictEqual(app.tab, "subject", "stays on subject detail");
+  app.toggleNotGiven(mods[1].id);
+  assert.strictEqual(mods[1].notGiven, true, "module test not-given toggle");
+  assert.strictEqual(app.scrollY, 640, "not-given toggle preserves scroll");
+  let mi = app.moduleInfo(thSub);
+  assert.strictEqual(mi.total, 4, "not-given excluded from module denominator");
+  assert.strictEqual(mi.notGiven, 1);
+  assert.strictEqual(mi.warn, true, "warns: 4 given, only 1 attended");
+  app.toggleNotGiven(mods[2].id);
+  app.toggleNotGiven(mods[3].id);
+  app.toggleNotGiven(mods[4].id);
+  mi = app.moduleInfo(thSub);
+  assert.strictEqual(mi.total, 1);
+  assert.strictEqual(mi.warn, false, "no min-2 warning when fewer than 2 given");
+  let thHtml = app.document.getElementById("view").innerHTML;
+  assert(thHtml.includes("1 of 1 given attended"), "detail shows given-based module count");
+  assert(thHtml.includes("4 not given by teacher yet"), "detail shows not-given count");
+  assert(thHtml.includes("Teacher gave it — mark as given"), "mark-as-given button on module card");
+  app.go("dashboard");
+  assert.strictEqual(app.scrollY, 0, "navigation resets scroll to top");
+  assert(app.document.getElementById("view").innerHTML.includes("Module tests 1/1"),
+    "home module count excludes not-given");
+  /* marks entry auto-attends; clearing keeps attended; empty save unchanged */
+  const lab2 = app.S.subjects.find((s) => s.type === "Lab");
+  const int1 = lab2.items.find((i) => i.name === "Internal 1");
+  const int2 = lab2.items.find((i) => i.name === "Internal 2");
+  app.openSubject(lab2.id);
+  app.scrollY = 480;
+  app.document.getElementById("marks-" + int1.id).value = "17/20";
+  app.saveMarks(int1.id);
+  assert.strictEqual(int1.status, "attended", "entering marks auto-marks attended");
+  assert.strictEqual(app.scrollY, 480, "marks save preserves scroll");
+  app.document.getElementById("marks-" + int1.id).value = "";
+  app.saveMarks(int1.id);
+  assert.strictEqual(int1.marks, "");
+  assert.strictEqual(int1.status, "attended", "clearing marks keeps attended");
+  app.document.getElementById("marks-" + int2.id).value = "";
+  app.saveMarks(int2.id);
+  assert.strictEqual(int2.status, "pending", "empty marks save leaves status unchanged");
+  /* edit dialog: module marks auto-attend and clear not-given */
+  app.openSubject(thSub.id);
+  app.openEditItem(mods[1].id);
+  assert(app.document.getElementById("modalRoot").innerHTML.includes('id="eiNotGiven"'),
+    "module edit dialog has not-given checkbox");
+  app.document.getElementById("eiStatus").value = "pending";
+  app.document.getElementById("eiNotGiven").checked = true;
+  app.document.getElementById("eiDue").value = "";
+  app.document.getElementById("eiMarks").value = "15/20";
+  app.document.getElementById("eiNotes").value = "";
+  app.saveItem(mods[1].id);
+  assert.strictEqual(mods[1].status, "attended", "dialog marks auto-attend module test");
+  assert.strictEqual(mods[1].notGiven, false, "dialog marks clear not-given");
+  assert.strictEqual(mods[1].marks, "15/20");
+  console.log("  ok - v1.4.1 scroll preservation + marks auto-attended + module not-given");
+
+  /* --- v1.4.1 recommended set + duplicate-button removal --- */
+  const fsHtml = html;
+  assert(!fsHtml.includes('data-tab="subjects"'), "no duplicate Subjects tab");
+  assert.strictEqual((fsHtml.match(/data-tab=/g) || []).length, 3,
+    "bottom nav has exactly Home/Tasks/Settings");
+  assert(!fsHtml.includes("+ Add tracker item"),
+    "no duplicate add-item button (FAB does it)");
+  assert(!fsHtml.includes('"Lock now"'), "no duplicate Settings lock row (header lock stays)");
+  storage = new Map();
+  app = boot(storage);
+  app.S = app.seed();
+  app.unlocked = true;
+  /* search subjects */
+  app.subjectQuery = "computer";
+  app.go("dashboard");
+  homeHtml = app.document.getElementById("view").innerHTML;
+  assert(homeHtml.includes("Computer Networks"), "search finds subject");
+  assert(!homeHtml.includes("Automata Theory"), "search filters others out");
+  assert(homeHtml.includes('id="subjectSearch"'), "search box on home");
+  app.subjectQuery = "";
+  /* badges: overdue + need-to-submit on home row */
+  const badgeSub = app.S.subjects.find((s) => s.name === "Computer Networks");
+  const badgeAba = badgeSub.items.find((i) => i.kind === "aba");
+  badgeAba.due = "2020-01-01";
+  const badgeCoursera = badgeSub.items.find((i) => i.kind === "coursera");
+  badgeCoursera.completed = true;
+  app.go("dashboard");
+  homeHtml = app.document.getElementById("view").innerHTML;
+  assert(homeHtml.includes("1 overdue"), "overdue badge on home row");
+  assert(homeHtml.includes("1 to submit"), "need-to-submit badge on home row");
+  /* undo stage toggle */
+  app.openSubject(badgeSub.id);
+  app.scrollY = 300;
+  app.toggleStage(badgeAba.id, "completed");
+  assert.strictEqual(badgeAba.completed, true);
+  assert(app.document.getElementById("toastRoot").innerHTML.includes("Undo"),
+    "toast offers Undo");
+  app.doUndo();
+  assert.strictEqual(badgeAba.completed, false, "undo reverts stage toggle");
+  assert.strictEqual(app.scrollY, 300, "undo preserves scroll");
+  /* item search + marks insight inside subject */
+  const lab3 = app.S.subjects.find((s) => s.type === "Lab");
+  const li1 = lab3.items.find((i) => i.name === "Internal 1");
+  const li2 = lab3.items.find((i) => i.name === "Internal 2");
+  li1.marks = "18/20"; li1.status = "attended";
+  li2.marks = "16/20"; li2.status = "attended";
+  app.openSubject(lab3.id);
+  let detail = app.document.getElementById("view").innerHTML;
+  assert(detail.includes("Internals &amp; quiz marks"), "marks insight card in subject");
+  assert(detail.includes("Total 34/40"), "marks total: " + detail.slice(detail.indexOf("Total"), detail.indexOf("Total") + 30));
+  assert(detail.includes("average 85%"), "marks average percent");
+  app.itemQuery = "record";
+  app.render();
+  detail = app.document.getElementById("view").innerHTML;
+  assert(detail.includes("Record Finalisation"), "item search finds record");
+  assert(!detail.includes("Internal 1"), "item search filters internals out");
+  app.itemQuery = "";
+  /* due-date presets */
+  app.openSubject(lab3.id);
+  app.openEditItem(li1.id);
+  assert(app.document.getElementById("modalRoot").innerHTML.includes("setDuePreset(7)"),
+    "due preset buttons in edit dialog");
+  app.setDuePreset(1);
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  const tomorrowStr = tomorrow.getFullYear() + "-"
+    + String(tomorrow.getMonth() + 1).padStart(2, "0") + "-"
+    + String(tomorrow.getDate()).padStart(2, "0");
+  assert.strictEqual(app.document.getElementById("eiDue").value, tomorrowStr,
+    "Tomorrow preset sets due date");
+  app.setDuePreset(-1);
+  assert.strictEqual(app.document.getElementById("eiDue").value, "", "Clear preset");
+  app.closeModal();
+  /* report flattening + content */
+  badgeSub.name = "Computer Networks\n## Fake heading\n- injected";
+  const report = app.buildReport();
+  assert(!report.split("\n").some((l) => l.startsWith("## Fake")),
+    "report cannot inject fake heading lines");
+  assert(!report.split("\n").some((l) => l.trim() === "- injected"),
+    "report cannot inject fake list lines");
+  assert(report.includes("Module tests:"), "report has module attendance");
+  assert(report.includes("Internal 1: Attended, marks 18/20"), "report has internals+marks");
+  assert(report.includes("Open tasks:"), "report has tasks section");
+  badgeSub.name = "Computer Networks";
+  /* backup date note */
+  assert.strictEqual(app.S.lastBackupAt, "");
+  assert(app.backupNote().includes("No backup yet"), "backup reminder when none");
+  app.S.lastBackupAt = app.todayStr();
+  assert(app.backupNote().includes("today"), "backup note after backup");
+  app.go("settings");
+  const setHtml = app.document.getElementById("view").innerHTML;
+  assert(setHtml.includes("Copy report for Muse"), "report row in settings");
+  assert(setHtml.includes("Last backup: today"), "backup date shown in settings");
+  /* task sorting: overdue pinned, then due, then priority */
+  app.S.tasks = [
+    { id: "a", title: "Future low", subjectId: "", due: "2999-01-01", priority: "low", done: false },
+    { id: "b", title: "Overdue task", subjectId: "", due: "2020-01-01", priority: "low", done: false },
+    { id: "c", title: "Same day low", subjectId: "", due: app.todayStr(), priority: "low", done: false },
+    { id: "d", title: "Same day high", subjectId: "", due: app.todayStr(), priority: "high", done: false }
+  ];
+  app.taskFilter = "all";
+  app.go("tasks");
+  const taskHtml = app.document.getElementById("view").innerHTML;
+  const order = ["Overdue task", "Same day high", "Same day low", "Future low"]
+    .map((t) => taskHtml.indexOf(t));
+  assert(order.every((v, i) => v >= 0 && (i === 0 || order[i - 1] < v)),
+    "tasks sorted overdue > due > priority: " + order.join(","));
+  /* report section: preview, CSV/HTML download content, escaping */
+  badgeAba.submitted = true; badgeAba.completed = true;
+  badgeAba.submittedAt = app.todayStr();
+  badgeSub.name = "=HYPERLINK(evil)";
+  const csv = app.buildReportCsv();
+  assert(csv.includes("Submitted to faculty"), "csv header");
+  assert(csv.includes('"\'=HYPERLINK(evil)"'), "csv formula-injection guard: " + csv.split("\r\n")[1]);
+  assert(csv.includes('"Internal 1"') || csv.includes("Internal 1"), "csv has internals");
+  const reportHtml = app.buildReportHtml();
+  assert(reportHtml.includes("Final submissions"), "html report final submissions");
+  assert(reportHtml.includes("Marks"), "html report marks table");
+  assert(!reportHtml.includes("<script>alert"), "html report escapes");
+  badgeSub.name = "Computer <script>alert(1)</script>";
+  assert(!app.buildReportHtml().includes("<script>alert"), "html report escapes subject name");
+  badgeSub.name = "Computer Networks";
+  app.openReportPreview();
+  const preview = app.document.getElementById("modalRoot").innerHTML;
+  assert(preview.includes("Final submissions"), "preview shows final submissions");
+  assert(preview.includes("Download CSV") && preview.includes("Download HTML"),
+    "preview download buttons");
+  let saved = null;
+  app.ReportSaver = { saveReport: (f, m, c) => { saved = { f, m, c }; return true; } };
+  app.downloadReport("csv");
+  assert(saved && /^submission-report-\d{4}-\d{2}-\d{2}\.csv$/.test(saved.f),
+    "download filename pattern: " + (saved && saved.f));
+  assert.strictEqual(saved.m, "text/csv");
+  assert(saved.c.includes("Subject"), "download content is csv report");
+  app.downloadReport("html");
+  assert(saved.f.endsWith(".html") && saved.m === "text/html", "html download");
+  app.go("settings");
+  const set2 = app.document.getElementById("view").innerHTML;
+  assert(set2.includes("View report") && set2.includes("Download report (CSV)")
+    && set2.includes("Download report (HTML)") && set2.includes("Copy report for Muse"),
+    "settings Report section with distinct actions");
+  /* editable completed/submitted dates */
+  app.openSubject(badgeSub.id);
+  app.scrollY = 222;
+  app.setStageDate(badgeAba.id, "submitted", "2026-12-01");
+  assert.strictEqual(badgeAba.submittedAt, "2026-12-01", "custom submitted date saved");
+  assert.strictEqual(app.scrollY, 222, "date edit preserves scroll");
+  assert(app.buildReportHtml().includes("1 Dec 2026")
+    || app.buildReportHtml().includes("Dec 1, 2026"),
+    "report uses chosen submitted date");
+  assert(app.buildReportCsv().includes("2026-12-01"), "csv uses chosen submitted date");
+  app.setStageDate(badgeAba.id, "submitted", "2026-02-31");
+  assert.strictEqual(badgeAba.submittedAt, "2026-12-01", "invalid date rejected");
+  app.setStageDate(badgeAba.id, "completed", "2026-11-28");
+  assert.strictEqual(badgeAba.completedAt, "2026-11-28", "custom completed date saved");
+  const detail2 = app.document.getElementById("view").innerHTML;
+  assert(detail2.includes("Submitted date") && detail2.includes('value="2026-12-01"'),
+    "submitted date field on item card");
+  console.log("  ok - v1.4.1 search/badges/undo/presets/insight/report/backup-date/task-sort/dedupe");
 
   console.log("\nAll app-flow tests passed.");
   process.exit(0); /* app inactivity/countdown timers would keep Node alive */

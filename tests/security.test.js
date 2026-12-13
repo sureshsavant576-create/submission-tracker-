@@ -644,4 +644,38 @@ ok("backup round-trip keeps notGiven; old backup defaults false", () => {
   assert.strictEqual(migrated.subjects[0].items[0].notGiven, false);
 });
 
+console.log("Module test not given by teacher (v1.4.1)");
+ok("module not-given: toggle clears attended/marks, sanitize literal-only, stats exclude, backup round-trip", () => {
+  const mod = { id: "m1", kind: "module", name: "Module Test 1", status: "attended",
+    marks: "15/20", notGiven: false, due: "", notes: "" };
+  setItemNotGiven(mod, true);
+  assert.strictEqual(mod.notGiven, true);
+  assert.strictEqual(mod.status, "pending", "attended cleared");
+  assert.strictEqual(mod.marks, "", "marks cleared");
+  assert.strictEqual(itemFullyDone(mod), false);
+  setItemNotGiven(mod, false);
+  assert.strictEqual(mod.status, "pending", "back to pending when given");
+  const clean = sanitizeState({ subjects: [{ id: "s", name: "CN", type: "Theory", items: [
+    { id: "1", kind: "module", name: "Module Test 1", status: "attended",
+      notGiven: true, marks: "15/20", due: "", notes: "" },
+    { id: "2", kind: "module", name: "Module Test 2", status: "pending",
+      notGiven: "yes", marks: "", due: "", notes: "" },
+    { id: "3", kind: "module", name: "Module Test 3", status: "attended",
+      due: "", marks: "", notes: "" }
+  ] }], tasks: [] });
+  const items = clean.subjects[0].items;
+  assert.strictEqual(items[0].notGiven, true, "module may be not-given");
+  assert.strictEqual(items[0].status, "pending", "crafted attended cleared");
+  assert.strictEqual(items[0].marks, "", "crafted marks cleared");
+  assert.strictEqual(items[1].notGiven, false, "bogus string sanitised");
+  assert.strictEqual(items[2].notGiven, false, "old data defaults false");
+  const stats = submissionStats(clean.subjects, "2026-12-12");
+  assert.strictEqual(stats.moduleTotal, 2, "not-given excluded from module denominator");
+  assert.strictEqual(stats.moduleAttended, 1);
+  assert.strictEqual(stats.notGiven, 1);
+  const restored = sanitizeState(openBackup("12345678",
+    makeBackup("12345678", { subjects: clean.subjects, tasks: [], schemaVersion: 2 }, 20000)));
+  assert.strictEqual(restored.subjects[0].items[0].notGiven, true, "backup round-trip keeps module notGiven");
+});
+
 console.log("\nAll " + passed + " security tests passed.");

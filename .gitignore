@@ -10,3 +10,5 @@ build/
 
 # Generated launcher icons (see tools/generate-icons.py)
 app/src/main/res/mipmap-*/ic_launcher.png
+app/src/main/res/mipmap-*/ic_launcher_background.png
+app/src/main/res/mipmap-*/ic_launcher_foreground.png

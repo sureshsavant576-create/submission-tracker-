@@ -12,7 +12,7 @@ OUT="$ROOT/build"
 mkdir -p "$OUT/classes" "$OUT/dex" "$ROOT/private"
 
 # --- Launcher icons (generated; binary PNGs are not kept in the repo) ---
-if [ ! -f "$SRC/res/mipmap-xxxhdpi/ic_launcher.png" ]; then
+if [ ! -f "$SRC/res/mipmap-xxxhdpi/ic_launcher.png" ] || [ ! -f "$SRC/res/mipmap-xxxhdpi/ic_launcher_foreground.png" ]; then
   python3 "$ROOT/tools/generate-icons.py"
 fi
 

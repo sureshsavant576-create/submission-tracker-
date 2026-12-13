@@ -2,6 +2,7 @@ package com.suresh.submissiontracker;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
@@ -23,9 +24,12 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.JavascriptInterface;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends Activity {
@@ -33,6 +37,10 @@ public class MainActivity extends Activity {
     private WebView webView;
     private boolean needsLock = false;
     private boolean retriedLoad = false;
+    private String pendingReportContent = null;
+    private boolean pickerOpen = false;
+    private static final int REPORT_SAVE_REQUEST = 4711;
+    private static final int MAX_REPORT_CHARS = 2000000;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
@@ -122,7 +130,11 @@ public class MainActivity extends Activity {
             settings.setSafeBrowsingEnabled(true);
         }
 
-        // No JavaScript bridge is exposed (no addJavascriptInterface).
+        // One narrow bridge: save a generated report file through the
+        // system file picker. Navigation is locked to the bundled asset,
+        // filename/mime/size are validated natively, no path comes from
+        // JS, and no storage permission is needed (user picks location).
+        webView.addJavascriptInterface(new ReportBridge(), "ReportSaver");
         webView.setWebViewClient(new WebViewClient() {
             private boolean isAppUrl(String url) {
                 return url != null && (url.equals(APP_URL) || url.startsWith(APP_URL + "#"));
@@ -255,6 +267,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        if (pickerOpen) return; // system save picker round-trip only
         // App backgrounded: hide content immediately and lock. The hide
         // covers the gap before JS runs; onResume re-locks before showing.
         needsLock = true;
@@ -318,6 +331,62 @@ public class MainActivity extends Activity {
                                 .show();
                     }
                 });
+    }
+
+    /** Validated report-file saving. Only fixed-pattern filenames and
+        CSV/HTML report text up to a size cap are accepted; the user
+        chooses the destination in the system picker. */
+    public class ReportBridge {
+        @JavascriptInterface
+        public boolean saveReport(String filename, String mime, String content) {
+            if (filename == null || mime == null || content == null) return false;
+            if (!filename.matches("^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\\.(csv|html)$")) return false;
+            if (filename.contains("..")) return false;
+            boolean csv = filename.endsWith(".csv");
+            if (csv && !"text/csv".equals(mime)) return false;
+            if (!csv && !"text/html".equals(mime)) return false;
+            if (content.length() == 0 || content.length() > MAX_REPORT_CHARS) return false;
+            if (content.indexOf('\0') >= 0) return false;
+            pendingReportContent = content;
+            pickerOpen = true;
+            runOnUiThread(() -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    intent.addCategory(Intent.CATEGORY_OPENABLE);
+                    intent.setType(mime);
+                    intent.putExtra(Intent.EXTRA_TITLE, filename);
+                    startActivityForResult(intent, REPORT_SAVE_REQUEST);
+                } catch (Throwable t) {
+                    pickerOpen = false;
+                    pendingReportContent = null;
+                    Toast.makeText(MainActivity.this,
+                            "Could not open the save picker", Toast.LENGTH_LONG).show();
+                }
+            });
+            return true;
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REPORT_SAVE_REQUEST) return;
+        pickerOpen = false;
+        String content = pendingReportContent;
+        pendingReportContent = null;
+        if (resultCode != RESULT_OK || data == null || data.getData() == null
+                || content == null) {
+            if (content != null) Toast.makeText(this,
+                    "Report download cancelled", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try (OutputStream out = getContentResolver().openOutputStream(data.getData())) {
+            if (out == null) throw new IllegalStateException("no stream");
+            out.write(content.getBytes(StandardCharsets.UTF_8));
+            Toast.makeText(this, "Report saved", Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Toast.makeText(this, "Could not save the report", Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override
