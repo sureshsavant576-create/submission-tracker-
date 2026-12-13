@@ -25,7 +25,7 @@ if [ ! -f "$KS" ]; then
     -keystore "$KS" -alias submissiontracker \
     -keyalg RSA -keysize 2048 -validity 10000 \
     -storepass "$PASS" -keypass "$PASS" \
-    -dname "CN=Submission Tracker, O=Suresh, C=IN" >/dev/null
+    -dname "CN=Submission Tracker, O=Submission Tracker, C=IN" >/dev/null
   printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=submissiontracker\n' "$PASS" "$PASS" > "$PROPS"
   chmod 600 "$KS" "$PROPS"
   echo "Created signing keystore: $KS"

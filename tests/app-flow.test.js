@@ -284,8 +284,8 @@ function enterPin(app, pin) {
     assert(!html.includes("<script>alert"), tabName + " escapes subject name");
     assert(!html.includes("<b>Task</b>"), tabName + " escapes task title");
   }
-  assert(app.document.getElementById("view").innerHTML.includes("v1.4.1"),
-    "settings shows v1.4.1");
+  assert(app.document.getElementById("view").innerHTML.includes("v1.4.2"),
+    "settings shows v1.4.2");
   app.openSubject("evil");
   let uiHtml = app.document.getElementById("view").innerHTML;
   assert(uiHtml.includes('aria-label="Module Test 1 status"'), "module segmented control rendered");

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Generate launcher icons (stdlib only, no PIL needed).
 
-Premium mark: a white document with a gold folded corner and a bold
-gold check, on a deep ink-navy to teal gradient tile. Rendered with
-supersampling for smooth anti-aliased edges.
+Flagship-style mark: a white flowing loop whose stroke resolves into
+a check, on a vibrant blue-to-purple-to-pink-to-orange gradient tile.
+Rendered with supersampling for smooth anti-aliased edges.
 
 Outputs:
   - Legacy launcher PNGs (rounded-square tile) at mipmap densities
@@ -14,6 +14,7 @@ Outputs:
 Run automatically by build.sh when icons are missing, so a fresh
 clone can build without binary files in the repo.
 """
+import math
 import os
 import struct
 import sys
@@ -34,13 +35,15 @@ ADAPTIVE_SIZES = {  # 108dp layers
     "mipmap-xxxhdpi": 432,
 }
 
-# Palette: deep ink navy -> navy -> deep teal, gold accent.
-BG_STOPS = [(0.0, (7, 11, 30)), (0.55, (18, 35, 77)), (1.0, (11, 79, 92))]
-GOLD_A = (246, 196, 83)    # light gold
-GOLD_B = (217, 119, 6)     # deep amber
-PAGE_A = (255, 255, 255)
-PAGE_B = (217, 228, 242)
-LINE = (138, 163, 199)
+# Palette: signature blue -> purple -> pink -> orange gradient,
+# white glyph. Diagonal runs blue (bottom-left) to orange (top-right).
+BG_STOPS = [
+    (0.0, (0, 100, 224)),     # blue
+    (0.38, (124, 58, 237)),   # purple
+    (0.68, (225, 48, 108)),   # pink
+    (1.0, (245, 133, 41)),    # orange
+]
+WHITE = (255, 255, 255)
 TRANSPARENT = (0, 0, 0, 0)
 
 
@@ -86,75 +89,63 @@ def in_rounded_rect(x, y, x0, y0, x1, y1, r):
     return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
 
 
-def in_triangle(x, y, ax, ay, bx, by, cx, cy):
-    d = (by - cy) * (ax - cx) + (cx - bx) * (ay - cy)
-    if d == 0:
-        return False
-    a = ((by - cy) * (x - cx) + (cx - bx) * (y - cy)) / d
-    b = ((cy - ay) * (x - cx) + (ax - cx) * (y - cy)) / d
-    c = 1 - a - b
-    return a >= 0 and b >= 0 and c >= 0
-
-
 def background(u, v, rounded):
-    """Gradient tile with a soft teal glow and a hairline inner border."""
+    """Vibrant gradient tile with a soft top-left sheen."""
     if rounded and not in_rounded_rect(u, v, 0, 0, 1, 1, 0.225):
         return TRANSPARENT
-    col = gradient(BG_STOPS, (u * 0.65 + v * 0.85) / 1.5)
+    # Diagonal: blue bottom-left -> orange top-right.
+    col = gradient(BG_STOPS, (u + (1.0 - v)) / 2.0)
     px = col + (255,)
-    # Soft glow, top-right.
-    d = ((u - 0.85) ** 2 + (v - 0.08) ** 2) ** 0.5
-    px = over(px, (45, 212, 191), max(0.0, 0.28 * (1 - d / 0.75)))
-    # Gentle vignette, bottom-left.
-    d2 = ((u + 0.1) ** 2 + (v - 1.1) ** 2) ** 0.5
-    px = over(px, (0, 0, 0), max(0.0, 0.22 * (1 - d2 / 1.1)))
-    # Hairline inner border (legacy tile only; adaptive masks crop it).
+    # Soft sheen, top-left.
+    d = ((u - 0.12) ** 2 + (v - 0.02) ** 2) ** 0.5
+    px = over(px, WHITE, max(0.0, 0.16 * (1 - d / 0.85)))
+    # Gentle depth, bottom-right.
+    d2 = ((u - 1.05) ** 2 + (v - 1.05) ** 2) ** 0.5
+    px = over(px, (30, 0, 60), max(0.0, 0.14 * (1 - d2 / 1.0)))
     if rounded:
         inset = 0.038
         inside = in_rounded_rect(u, v, inset, inset, 1 - inset, 1 - inset, 0.19)
         inner = in_rounded_rect(u, v, inset + 0.007, inset + 0.007,
                                 1 - inset - 0.007, 1 - inset - 0.007, 0.185)
         if inside and not inner:
-            px = over(px, (255, 255, 255), 0.14)
+            px = over(px, WHITE, 0.20)
     return px
 
 
+def _ellipse_dist(u, v, cx, cy, a, b, angle_deg):
+    """Approximate distance from (u, v) to a rotated ellipse outline."""
+    th = math.radians(angle_deg)
+    dx, dy = u - cx, v - cy
+    x = dx * math.cos(th) + dy * math.sin(th)
+    y = -dx * math.sin(th) + dy * math.cos(th)
+    q = math.hypot(x / a, y / b)
+    if q == 0:
+        return min(a, b)
+    # Gradient-scaled distance approximation.
+    gx, gy = x / (a * a), y / (b * b)
+    return abs(q - 1.0) / math.hypot(gx, gy) * q
+
+
 def symbol(u, v):
-    """Document + gold check, in symbol space (0..1). RGBA or transparent."""
+    """White flowing loop resolving into a check. RGBA or transparent."""
     px = TRANSPARENT
-    x0, x1, y0, y1, r, fold = 0.315, 0.685, 0.205, 0.795, 0.05, 0.115
 
-    # Soft drop shadow under the page.
-    if in_rounded_rect(u, v, x0 + 0.014, y0 + 0.02, x1 + 0.014, y1 + 0.02, r):
-        px = over(px, (2, 6, 20), 0.45)
-
-    # Page body, with the top-right corner cut for the fold.
-    cut = in_triangle(u, v, x1 - fold, y0, x1, y0 + fold, x1, y0)
-    if in_rounded_rect(u, v, x0, y0, x1, y1, r) and not cut:
-        px = over(px, lerp(PAGE_A, PAGE_B, (v - y0) / (y1 - y0)), 1.0)
-
-    # Folded corner flap (gold).
-    if in_triangle(u, v, x1 - fold, y0, x1, y0 + fold, x1 - fold, y0 + fold):
-        px = over(px, lerp(GOLD_A, GOLD_B, 0.35), 1.0)
-
-    # Two quiet text lines on the page.
-    for ly, lx1 in ((0.345, 0.545), (0.41, 0.50)):
-        if in_rounded_rect(u, v, 0.385, ly, lx1, ly + 0.03, 0.015):
-            px = over(px, LINE, 0.75)
-
-    # Bold gold check (shadow first, then gradient stroke).
-    pts = ((0.385, 0.575), (0.475, 0.665), (0.632, 0.408))
-    for dx, dy, rgb, alpha in ((0.008, 0.012, (120, 70, 0), 0.35),
-                               (0.0, 0.0, None, 1.0)):
-        d = min(
-            dist_segment(u, v, pts[0][0] + dx, pts[0][1] + dy,
-                         pts[1][0] + dx, pts[1][1] + dy),
-            dist_segment(u, v, pts[1][0] + dx, pts[1][1] + dy,
-                         pts[2][0] + dx, pts[2][1] + dy),
+    # Soft shadow under the whole mark.
+    for dx, dy, rgb, alpha in ((0.010, 0.016, (40, 0, 80), 0.30),
+                               (0.0, 0.0, WHITE, 1.0)):
+        # Tilted loop (ellipse ribbon).
+        d_loop = _ellipse_dist(u - dx, v - dy, 0.465, 0.525,
+                               0.265, 0.185, -24)
+        # Check stroke crossing the loop, tail rising top-right.
+        pts = ((0.325, 0.545), (0.455, 0.670), (0.705, 0.320))
+        d_check = min(
+            dist_segment(u - dx, v - dy, pts[0][0], pts[0][1],
+                         pts[1][0], pts[1][1]),
+            dist_segment(u - dx, v - dy, pts[1][0], pts[1][1],
+                         pts[2][0], pts[2][1]),
         )
-        if d <= 0.041:
-            col = rgb if rgb else lerp(GOLD_A, GOLD_B, (u - 0.36) / 0.32)
-            px = over(px, col, alpha)
+        if d_loop <= 0.040 or d_check <= 0.047:
+            px = over(px, rgb, alpha)
     return px
 
 

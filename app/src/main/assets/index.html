@@ -180,7 +180,7 @@ main>.grouphead:first-child{margin-top:6px}
 .toast svg{color:var(--green);flex-shrink:0}
 @keyframes toastin{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
 #pinScreen{position:fixed;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;overflow-y:auto}
-#pinScreen .logo{width:88px;height:88px;border-radius:28px;background:linear-gradient(145deg,#070b1e,#12234d 55%,#0b4f5c);display:flex;align-items:center;justify-content:center;margin-bottom:18px;box-shadow:var(--shadow-lg);border:1px solid rgba(255,255,255,.14)}
+#pinScreen .logo{width:88px;height:88px;border-radius:28px;background:linear-gradient(45deg,#0064e0,#7c3aed 38%,#e1306c 68%,#f58529);display:flex;align-items:center;justify-content:center;margin-bottom:18px;box-shadow:var(--shadow-lg);border:1px solid rgba(255,255,255,.14)}
 #pinScreen .logo svg{width:54px;height:54px}
 #pinScreen h1{font-size:26px;text-align:center}
 #pinTitle{margin-top:6px;font-size:15px;text-align:center}
@@ -218,7 +218,7 @@ main>.grouphead:first-child{margin-top:6px}
 <body>
 
 <div id="pinScreen">
-  <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><defs><linearGradient id="lgPage" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9e4f2"/></linearGradient><linearGradient id="lgGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6c453"/><stop offset="1" stop-color="#d97706"/></linearGradient></defs><path d="M15.1 9.8h12.4L32.9 15.2v22a2.4 2.4 0 0 1-2.4 2.4H15.1a2.4 2.4 0 0 1-2.4-2.4V12.2a2.4 2.4 0 0 1 2.4-2.4z" fill="url(#lgPage)"/><path d="M27.5 9.8v5.4h5.4z" fill="url(#lgGold)"/><rect x="18.5" y="16.6" width="7.7" height="1.5" rx=".75" fill="#8aa3c7"/><rect x="18.5" y="19.7" width="5.5" height="1.5" rx=".75" fill="#8aa3c7"/><path d="M18.5 27.6l4.3 4.3 7.5-12.3" fill="none" stroke="url(#lgGold)" stroke-width="3.9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+  <div class="logo" aria-hidden="true"><svg viewBox="0 0 48 48"><g fill="none" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="22.8" cy="25.9" rx="12.7" ry="8.9" transform="rotate(-24 22.8 25.9)" stroke="rgba(40,0,80,.30)" stroke-width="3.8"/><path d="M16.1 26.9l6.2 6 12-16.8" stroke="rgba(40,0,80,.30)" stroke-width="4.5"/><ellipse cx="22.3" cy="25.2" rx="12.7" ry="8.9" transform="rotate(-24 22.3 25.2)" stroke="#ffffff" stroke-width="3.8"/><path d="M15.6 26.2l6.2 6 12-16.8" stroke="#ffffff" stroke-width="4.5"/></g></svg></div>
   <h1>Submission Tracker</h1>
   <p class="muted" id="pinTitle">Enter your 8-digit PIN</p>
   <div class="dots" id="pinDots" aria-hidden="true"></div>
@@ -1615,7 +1615,7 @@ function renderSettings(v){
     +setRow("share","","Copy report for Muse","Plain-text summary to paste in chat","copyReport()")
     +"</div>"
     +'<div class="card"><div class="row"><span class="sic" style="width:44px;height:44px;min-width:44px;border-radius:14px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center">'+icon("shield")+"</span>"
-    +'<div class="grow"><h3>About</h3><div class="muted">Submission Tracker v1.4.1<br>All data is stored encrypted, only on this phone. No internet needed, no permissions. Follows your phone\'s light/dark theme.</div></div></div></div>'
+    +'<div class="grow"><h3>About</h3><div class="muted">Submission Tracker v1.4.2<br>All data is stored encrypted, only on this phone. No internet needed, no permissions. Follows your phone\'s light/dark theme.</div></div></div></div>'
     +'<button class="btn red" onclick="openErase()">'+icon("trash","sm")+"Erase all data</button>";
 }
 
